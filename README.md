@@ -3,7 +3,7 @@
 **Author:** Swastik Srivastava (ORCID: [0009-0005-8832-0280](https://orcid.org/0009-0005-8832-0280))  
 **Affiliation:** Department of Electrical Engineering, Dayalbagh Educational Institute, Agra, India  
 **Contact:** srivastavaswastik90@gmail.com  
-**Target Venue:** *IEEE Transactions on NanoBioscience* (Research Article)  
+**Target Venue:** *BioSystems* (Research Article)  
 **Validation Scope:** Conceptual architecture, discrete state-table and CTL temporal-property checking, and biophysical simulation; no wet-lab, animal, or clinical validation has been performed.
 
 ---
@@ -18,12 +18,12 @@ This repository accompanies the manuscript *"A Formal Logic-Gate and Biophysical
    - **Layer 3 (Non-Lytic Shutdown & Orthogonal Passive Containment):** Non-lytic kill-switch actuation ($\gamma_Z = \ln 2 / \tau_{\text{kill}}$) paired with permissive-high passive containment ($A_{\text{sys}}(t)$ vs. niche-restricted $A_{\text{niche}}(x)$).
 2. **Two-Part Verilog Specification (`safety_interlock.v`):**
    - `safety_interlock_comb`: strictly combinational Cello-compatible module (`assign` gates only).
-   - `safety_interlock_rtl`: behavioral sequential RTL module capturing the synchronous latch and dwell counter.
-3. **Verification, ABM Benchmark, Sensitivity Sweeps & ODE Solver (`simulation_v2.py`):**
-   - **Part A:** Exhaustive 16-state and 128-state Boolean tables + exact 44-state finite-state CTL model checker (`5/5` temporal properties verified).
-   - **Part B:** 30-seed matched-trajectory 2D agent-based benchmark across 8 policies with live-only quorum recomputation (`abm_multiseed_metrics.csv`, `stress_test_summary.csv`, `figure2_abm_benchmark.png`).
+   - `safety_interlock_rtl`: behavioral sequential RTL module capturing the synchronous latch (`~Z_next` gating `R` with zero 1-cycle leak) and dwell counter.
+3. **Verification, ABM Benchmark, Sensitivity Sweeps & ODE/Stochastic Solver (`simulation_v2.py`):**
+   - **Part A:** Exhaustive 16-state and 128-state Boolean tables + exact 44-state finite-state CTL specification checker (`5` `AG` safety invariants + `4` `EF` non-vacuous liveness checks PASS).
+   - **Part B:** 30-seed matched-trajectory 2D agent-based benchmark across 10 policies (including `T only` and `T·Z̄` ablations on the efficacy–safety Pareto plane) with live-only quorum recomputation (`abm_multiseed_metrics.csv`, `stress_test_summary.csv`, `figure2_abm_benchmark.png`).
    - **Part C:** Multi-regime 15-seed ABM sensitivity sweeps including a diffusing 2D autoinducer field (`sensitivity_summary.csv`, `figure3_sensitivity.png`).
-   - **Part D:** Continuous-time leaky Hill + bistable $dz/dt$ + cooperative repression $f_R(z)$ + replication-linked escape ODEs, comparing systemic withdrawal vs. silent-fault spatial niche containment (`ode_summary.csv`, `figure4_ode_dynamics.png`).
+   - **Part D:** Continuous-time leaky Hill + stochastic Langevin false-latching on $dz/dt$ + cooperative repression $f_R(z)$ + dual-escape 4-compartment ODE + branching-process extinction contours (`ode_summary.csv`, `figure4_ode_dynamics.png`).
 
 ---
 

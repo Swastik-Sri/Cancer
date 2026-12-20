@@ -418,6 +418,28 @@ def convert_md_to_docx(md_path: str, docx_path: str):
             i += 1
             continue
 
+        # Fenced code block (``` ... ```)
+        if stripped.startswith("```"):
+            code_lines = []
+            i += 1
+            while i < n and not lines[i].strip().startswith("```"):
+                code_lines.append(lines[i])
+                i += 1
+            if i < n:
+                i += 1
+            p = doc.add_paragraph()
+            p.paragraph_format.space_before = Pt(4)
+            p.paragraph_format.space_after = Pt(6)
+            p.paragraph_format.left_indent = Inches(0.20)
+            p.paragraph_format.right_indent = Inches(0.20)
+            p.paragraph_format.line_spacing = 1.05
+            set_paragraph_shading(p, fill_hex="F4F6F9", border_left="2C3E50")
+            run = p.add_run("\n".join(code_lines))
+            run.font.name = "Consolas"
+            run.font.size = Pt(7.8)
+            run.font.color.rgb = RGBColor(0x1A, 0x25, 0x2F)
+            continue
+
         # Display equation block ($$ ... $$)
         if stripped.startswith("$$"):
             if stripped.endswith("$$") and len(stripped) > 4:

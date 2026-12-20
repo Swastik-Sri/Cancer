@@ -5,3 +5,7 @@ AG(Z -> AX(Z)),Holds on all transitions,PASS
 AG((S | !M) -> Z),Holds on all reachable states,PASS
 AG(R_deb -> (D & H & Q & T & !Z)),Holds on all reachable states,PASS
 AG(Z -> (dwell=0 & D=0)),Latch clears debounce filter,PASS
+EF(R_base) from all armed (Z=0) states,Non-vacuous release reachable,PASS
+EF(R_deb) from all armed (Z=0) states,Reachable within tau=3 steps,PASS
+EF(R_auto) from all armed (Z=0) states,Reachable in autonomous mode,PASS
+EF(Z) from all armed (Z=0) states,Shutdown reachable on fault,PASS

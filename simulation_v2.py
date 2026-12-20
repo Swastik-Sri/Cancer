@@ -129,18 +129,37 @@ def verify_truth_tables_and_ctl():
                 queue.append(nxt)
         transitions[cur] = succs
 
-    # Verify CTL invariants over ALL reachable states and transitions:
-    # 1. AG((R_base | R_deb | R_auto) -> !Z)       [Shutdown dominance]
-    # 2. AG(Z -> AX(Z))                             [Monotonic latching]
-    # 3. AG((S | !M) -> Z)                          [Immediate fault capture]
-    # 4. AG(R_deb -> (D & H & Q & T & !Z))          [Debounced gate soundness]
-    # 5. AG((Z=1) -> (dwell=0 & D=0))               [Latch resets debounce counter]
+    # Verify CTL safety AND non-vacuity / liveness invariants across ALL reachable states:
+    # Safety properties:
+    #   1. AG((R_base | R_deb | R_auto) -> !Z)       [Shutdown dominance]
+    #   2. AG(Z -> AX(Z))                             [Monotonic latching]
+    #   3. AG((S | !M) -> Z)                          [Immediate fault capture]
+    #   4. AG(R_deb -> (D & H & Q & T & !Z))          [Debounced gate soundness]
+    #   5. AG((Z=1) -> (dwell=0 & D=0))               [Latch resets debounce counter]
+    # Liveness / non-vacuity reachability from armed states (Z=0):
+    #   Compute backward reachable sets (EF phi) via fixed-point iteration
+    def ef_holds_from_initial(pred):
+        sat = {st for st in reachable if pred(st)}
+        changed = True
+        while changed:
+            changed = False
+            for st in reachable:
+                if st not in sat and any(nx in sat for nx in transitions[st]):
+                    sat.add(st)
+                    changed = True
+        init_armed = [st for st in reachable if st[0] == 0]
+        return len(init_armed) > 0 and all(st in sat for st in init_armed)
+
     p1 = all((st[3] == 0 and st[4] == 0 and st[5] == 0) or st[0] == 0 for st in reachable)
     p2 = all(all(nx[0] == 1 for nx in transitions[st]) for st in reachable if st[0] == 1)
     p3 = all(st[0] == 1 for st in reachable if (st[6] == 1 or st[7] == 0))
     p4 = all((st[2] and st[8] and st[9] and st[10] and not st[0]) for st in reachable if st[4] == 1)
     p5 = all((st[1] == 0 and st[2] == 0) for st in reachable if st[0] == 1)
-    assert p1 and p2 and p3 and p4 and p5
+    l1 = ef_holds_from_initial(lambda st: st[3] == 1)   # EF(R_base)
+    l2 = ef_holds_from_initial(lambda st: st[4] == 1)   # EF(R_deb)
+    l3 = ef_holds_from_initial(lambda st: st[5] == 1)   # EF(R_auto)
+    l4 = ef_holds_from_initial(lambda st: st[0] == 1)   # EF(Z)
+    assert p1 and p2 and p3 and p4 and p5 and l1 and l2 and l3 and l4
 
     ctl_rows = [
         {"Property": "Reachable_Kripke_States_tau3", "Result": str(len(reachable)), "Status": "VERIFIED"},
@@ -149,6 +168,10 @@ def verify_truth_tables_and_ctl():
         {"Property": "AG((S | !M) -> Z)", "Result": "Holds on all reachable states", "Status": "PASS"},
         {"Property": "AG(R_deb -> (D & H & Q & T & !Z))", "Result": "Holds on all reachable states", "Status": "PASS"},
         {"Property": "AG(Z -> (dwell=0 & D=0))", "Result": "Latch clears debounce filter", "Status": "PASS"},
+        {"Property": "EF(R_base) from all armed (Z=0) states", "Result": "Non-vacuous release reachable", "Status": "PASS"},
+        {"Property": "EF(R_deb) from all armed (Z=0) states", "Result": "Reachable within tau=3 steps", "Status": "PASS"},
+        {"Property": "EF(R_auto) from all armed (Z=0) states", "Result": "Reachable in autonomous mode", "Status": "PASS"},
+        {"Property": "EF(Z) from all armed (Z=0) states", "Result": "Shutdown reachable on fault", "Status": "PASS"},
     ]
     with open("ctl_verification.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["Property", "Result", "Status"])
@@ -325,6 +348,16 @@ def evaluate_policy(traj, policy_kind, p_det=1.0, tau_kill=0.0, use_debounce=Fal
     R = np.zeros((N_STEPS, N_AGENTS), dtype=bool)
     if policy_kind == "H_only":
         R = H.copy()
+    elif policy_kind == "T_only":
+        R = T.copy()
+    elif policy_kind == "TZ":
+        # Ablation: FUS + active shutdown WITHOUT H or Q targeting
+        detected = traj["fault_detect_roll"] < p_det
+        alive = np.ones(N_AGENTS, dtype=bool)
+        for t in range(N_STEPS):
+            if t >= FAULT_STEP:
+                alive[detected] = False
+            R[t] = T[t] & alive
     elif policy_kind == "HQ":
         R = H & Q_all
     elif policy_kind == "HQT":
@@ -392,6 +425,8 @@ def run_abm_benchmark():
     policy_specs = [
         ("H only", "H_only", 1.0, 0.0, False, False, False),
         ("H · Q", "HQ", 1.0, 0.0, False, False, False),
+        ("T only (FUS alone)", "T_only", 1.0, 0.0, False, False, False),
+        ("T · Z̄ (FUS + Shutdown ablation)", "TZ", 1.0, 0.0, False, False, False),
         ("H · Q · T", "HQT", 1.0, 0.0, False, False, False),
         ("Autonomous Fallback (H·Q·(T+D)·Z̄)", "FULL", 1.0, 0.0, False, True, False),
         ("Full Interlock (P_det=1, tau_kill=0)", "FULL", 1.0, 0.0, False, False, False),
@@ -516,33 +551,38 @@ def run_abm_benchmark():
     axB.legend(loc="upper left", fontsize=6.4, ncol=2, framealpha=0.92)
 
     axC = axes[1, 0]
-    plot_specs = [
-        ("H only", "H only"),
-        ("H · Q", "H·Q"),
-        ("H · Q · T", "H·Q·T"),
-        ("Autonomous Fallback (H·Q·(T+D)·Z̄)", "Auto.\nFallback"),
-        ("Full Interlock (P_det=1, tau_kill=0)", "Full\n(Ideal)"),
-        ("Debounced Full (D, tau=3)", "Debounced\n(τ=3)"),
-        ("Full (Non-Ideal: P_det=0.85, tau_kill=3)", "Full\n(Non-Ideal)"),
+    # Safety (1 - FDR = Precision) vs. Efficacy (1 - FNR = Recall) Pareto plane across ablations
+    pareto_specs = [
+        ("H only", "H only", "#7F8C8D", "o", (8, -10)),
+        ("H · Q", "H·Q", "#E67E22", "s", (-36, -3)),
+        ("T only (FUS alone)", "T only", "#95A5A6", "v", (-32, 6)),
+        ("T · Z̄ (FUS + Shutdown ablation)", "T·Z̄ (no H,Q)", "#16A085", "P", (-40, -14)),
+        ("H · Q · T", "H·Q·T", "#2980B9", "D", (12, -3)),
+        ("Autonomous Fallback (H·Q·(T+D)·Z̄)", "Auto.", "#B7950B", "^", (12, -3)),
+        ("Full Interlock (P_det=1, tau_kill=0)", "Full (Ideal)", "#1E8449", "*", (-26, 9)),
+        ("Debounced Full (D, tau=3)", "Debounced", "#6C3483", "X", (-26, -15)),
+        ("Full (Non-Ideal: P_det=0.85, tau_kill=3)", "Full (Non-Ideal)", "#C0392B", "p", (10, 4)),
     ]
-    x = np.arange(len(plot_specs))
-    w = 0.25
-    fdr_m = [np.mean([r["fdr"] * 100 for r in results[l]]) for l, _ in plot_specs]
-    fdr_sd = [np.std([r["fdr"] * 100 for r in results[l]], ddof=1) for l, _ in plot_specs]
-    fpr_m = [np.mean([r["fpr"] * 100 for r in results[l]]) for l, _ in plot_specs]
-    fpr_sd = [np.std([r["fpr"] * 100 for r in results[l]], ddof=1) for l, _ in plot_specs]
-    fnr_m = [np.mean([r["fnr"] * 100 for r in results[l]]) for l, _ in plot_specs]
-    fnr_sd = [np.std([r["fnr"] * 100 for r in results[l]], ddof=1) for l, _ in plot_specs]
-    axC.bar(x - w, fdr_m, w, yerr=fdr_sd, capsize=2.0, color="#C0392B", alpha=0.88, label="FDR")
-    axC.bar(x, fpr_m, w, yerr=fpr_sd, capsize=2.0, color="#2980B9", alpha=0.88, label="FPR")
-    axC.bar(x + w, fnr_m, w, yerr=fnr_sd, capsize=2.0, color="#F39C12", alpha=0.90, label="FNR")
-    axC.set_title("C. Error Decomposition (FUS Spillover + Lead-In)", fontweight="bold", fontsize=10.5)
-    axC.set_ylabel("Percentage (%)")
-    axC.set_xticks(x)
-    axC.set_xticklabels([s for _, s in plot_specs], fontsize=7.4)
-    axC.set_ylim(0, 105)
-    axC.grid(axis="y", alpha=0.25, ls=":")
-    axC.legend(loc="upper right", fontsize=7.5, framealpha=0.9)
+    for label, short, col, mk, (dx, dy) in pareto_specs:
+        prec = np.array([(1.0 - r["fdr"]) * 100.0 for r in results[label]])
+        rec = np.array([(1.0 - r["fnr"]) * 100.0 for r in results[label]])
+        axC.errorbar(rec.mean(), prec.mean(), xerr=rec.std(ddof=1), yerr=prec.std(ddof=1),
+                     fmt=mk, color=col, markersize=7.5 if mk != "*" else 10.5, capsize=2.5, lw=1.4)
+        axC.annotate(short, (rec.mean(), prec.mean()), textcoords="offset points", xytext=(dx, dy),
+                     fontsize=7.3, fontweight="bold", color=col)
+    # Dashed frontier guide connecting Pareto-efficient points (T·Z̄ -> Full Ideal)
+    px = [np.mean([(1.0 - r["fnr"]) * 100 for r in results[l]]) for l in
+          ["T · Z̄ (FUS + Shutdown ablation)", "Full Interlock (P_det=1, tau_kill=0)"]]
+    py = [np.mean([(1.0 - r["fdr"]) * 100 for r in results[l]]) for l in
+          ["T · Z̄ (FUS + Shutdown ablation)", "Full Interlock (P_det=1, tau_kill=0)"]]
+    axC.plot(px, py, ls="--", lw=1.2, color="#1E8449", alpha=0.65, label="Ablation Pareto frontier")
+    axC.set_title("C. Efficacy–Safety Pareto Plane (with T·Z̄ Ablation)", fontweight="bold", fontsize=10.2)
+    axC.set_xlabel("Efficacy: Target Recall  1 − FNR (%)")
+    axC.set_ylabel("Safety: Release Precision  1 − FDR (%)")
+    axC.set_xlim(42, 105)
+    axC.set_ylim(5, 78)
+    axC.grid(alpha=0.25, ls=":")
+    axC.legend(loc="lower left", fontsize=7.5, framealpha=0.9)
 
     axD = axes[1, 1]
     mean_pf = stress_pf.mean(axis=2)
@@ -699,17 +739,98 @@ def run_ode_solver():
     above1_sil = np.where(ni_sil >= 1.0)[0]
     t_ext_silent = float(t_eval[above1_sil[-1]]) if len(above1_sil) > 0 and ni_sil[-1] < 1.0 else float("nan")
 
-    # Unified pre-fault + continuous phase diagram
-    lam_vals = np.logspace(-6, -2, 22)
+    # Stochastic false-latching test on dz/dt under transcriptional bursting noise (u_fault = 0)
+    def run_stochastic_latch_test(K_z_val, sigma_z=0.06, n_trials=200, seed_base=500):
+        rng_s = np.random.default_rng(seed_base)
+        dt = 0.05
+        n_st = int(120.0 / dt)
+        sq_dt = math.sqrt(dt)
+        latched_count = 0
+        sample_traj = None
+        for tr in range(n_trials):
+            z = 0.0
+            traj = np.empty(n_st + 1, dtype=float)
+            traj[0] = 0.0
+            dW = rng_s.normal(0.0, 1.0, size=n_st)
+            for k in range(n_st):
+                fb = (z ** n_z) / (K_z_val ** n_z + z ** n_z) if z > 0 else 0.0
+                drift = k_z * (1.0 - z) * beta * fb - delta_z * z
+                z = float(np.clip(z + drift * dt + sigma_z * sq_dt * dW[k], 0.0, 1.0))
+                traj[k + 1] = z
+            if z > 0.5:
+                latched_count += 1
+                if sample_traj is None:
+                    sample_traj = traj
+        if sample_traj is None:
+            sample_traj = traj
+        return latched_count / n_trials, sample_traj, np.linspace(0.0, 120.0, n_st + 1)
+
+    def f_eq_hard(z):
+        fb = (z ** n_z) / (0.50 ** n_z + z ** n_z) if z > 0 else 0.0
+        return k_z * (1.0 - z) * beta * fb - delta_z * z
+
+    z_star_hard = brentq(f_eq_hard, 0.05, 0.65)
+    p_false_low, traj_false_low, t_stoch = run_stochastic_latch_test(K_z, sigma_z=0.030, n_trials=200, seed_base=500)
+    p_false_hard, traj_false_hard, _ = run_stochastic_latch_test(0.50, sigma_z=0.030, n_trials=200, seed_base=600)
+
+    # Dual-escape 4-compartment ODE (Z escape + independent A_niche reversion/escape lam_A)
+    def rhs_dual_escape(t, y, lam_Z, lam_A):
+        z, Ni, Nez, Nea, Neza = [max(v, 0.0) for v in y]
+        z = min(z, 1.0)
+        Ntot = Ni + Nez + Nea + Neza
+        uf = u_fault_pulse(t)
+        fb = (z ** n_z) / (K_z ** n_z + z ** n_z) if z > 0 else 0.0
+        dz = k_z * (1.0 - z) * (uf + beta * fb) - delta_z * z
+
+        # Pre-fault tumor growth (t<20), then A_niche = 0 (non-permissive) for t >= 20
+        if t < 20.0:
+            mu_a0, del_a0 = 0.35, 0.05
+        else:
+            mu_a0, del_a0 = 0.05, 0.25
+        mu_a1, del_a1 = 0.35, 0.05  # cells that escaped A_niche
+
+        g0 = max(0.0, mu_a0 * (1.0 - Ntot / K_cap))
+        g1 = max(0.0, mu_a1 * (1.0 - Ntot / K_cap))
+        net0 = mu_a0 * (1.0 - Ntot / K_cap) - del_a0
+        net1 = mu_a1 * (1.0 - Ntot / K_cap) - del_a1
+
+        dNi = (net0 - gamma_Z * z) * Ni - (lam_Z + lam_A) * g0 * Ni
+        dNez = lam_Z * g0 * Ni + net0 * Nez - lam_A * g0 * Nez
+        dNea = lam_A * g0 * Ni + (net1 - gamma_Z * z) * Nea - lam_Z * g1 * Nea
+        dNeza = lam_A * g0 * Nez + lam_Z * g1 * Nea + net1 * Neza
+        return [dz, dNi, dNez, dNea, dNeza]
+
+    sol_dual_1e6 = solve_ivp(rhs_dual_escape, t_span, [0.0, N0, 0.0, 0.0, 0.0],
+                             args=(lam_rep, 1.0e-6), t_eval=t_eval, method="Radau", max_step=0.2)
+    sol_dual_1e4 = solve_ivp(rhs_dual_escape, t_span, [0.0, N0, 0.0, 0.0, 0.0],
+                             args=(lam_rep, 1.0e-4), t_eval=t_eval, method="Radau", max_step=0.2)
+
+    # Unified pre-fault + continuous phase diagram + branching-process extinction P_ext(120h)
+    lam_vals = np.logspace(-8, -2, 26)
     mu_net_vals = np.linspace(-0.30, 0.30, 25)
     final_Ne = np.zeros((len(mu_net_vals), len(lam_vals)), dtype=float)
+    p_ext_grid = np.zeros((len(mu_net_vals), len(lam_vals)), dtype=float)
+    dt_post = 100.0
     for i, mu_net in enumerate(mu_net_vals):
         mu_p, delta_p = (0.05 + mu_net, 0.05) if mu_net >= 0 else (0.05, 0.05 - mu_net)
         for j, lr in enumerate(lam_vals):
             sol = solve_ivp(rhs_system, t_span, [0.0, N0, 0.0],
                             args=(False, u_fault_pulse, mu_p, delta_p, lr),
-                            method="Radau", rtol=1e-6, atol=1e-8)
+                            t_eval=[0.0, 20.0, 120.0], method="Radau", rtol=1e-6, atol=1e-8)
+            ne_20 = max(sol.y[2, 1], 0.0)
             final_Ne[i, j] = max(sol.y[2, -1], 1.0)
+            # Exact finite-time linear birth-death extinction probability per lineage on [20, 120] h
+            if abs(mu_p - delta_p) < 1e-9:
+                p1 = (mu_p * dt_post) / (1.0 + mu_p * dt_post)
+            else:
+                r_net = mu_p - delta_p
+                exp_rt = math.exp(-r_net * dt_post) if r_net > 0 else math.exp(min(500.0, -r_net * dt_post))
+                if r_net > 0:
+                    p1 = (delta_p * (1.0 - exp_rt)) / (mu_p - delta_p * exp_rt)
+                else:
+                    # Subcritical: mu_p < delta_p
+                    p1 = (delta_p * (exp_rt - 1.0)) / (delta_p * exp_rt - mu_p)
+            p_ext_grid[i, j] = float(np.clip(p1, 0.0, 1.0) ** ne_20)
 
     ode_rows = [
         {"Metric": "h_normoxic_O2_0.90", "Value": f"{h_normox:.4f}"},
@@ -718,9 +839,12 @@ def run_ode_solver():
         {"Metric": "OffTarget_Floor_eps_out_outside_fR", "Value": f"{off_target_floor:.4e}"},
         {"Metric": "Intact_OffTarget_Latched_r", "Value": f"{r_intact_off_latched:.4e}"},
         {"Metric": "TumorCore_Gate_Activity_G", "Value": f"{tumor_gate:.4f}"},
-        {"Metric": "Bistable_z_star", "Value": f"{z_star:.4f}"},
+        {"Metric": "Bistable_z_star_Kz0.30", "Value": f"{z_star:.4f}"},
+        {"Metric": "Bistable_z_star_hardened_Kz0.50", "Value": f"{z_star_hard:.4f}"},
         {"Metric": "Bistable_z_high", "Value": f"{z_high:.4f}"},
         {"Metric": "Hill_Repression_at_z_high_fR", "Value": f"{f_R_high:.4f}"},
+        {"Metric": "Stochastic_FalseLatch_Prob_zstar0.106_sigma0.03", "Value": f"{p_false_low:.3f}"},
+        {"Metric": "Stochastic_FalseLatch_Prob_hardened_sigma0.03", "Value": f"{p_false_hard:.3f}"},
         {"Metric": "Net_Clearance_HalfLife_A1_tau1.5h", "Value": f"{net_half_15:.2f} h"},
         {"Metric": "Net_Growth_ActiveZ_A1_tau4.0h", "Value": f"{-eff_kill_40:+.3f} h^-1 (escapes!)"},
         {"Metric": "Latched_z_superthresh_t120", "Value": f"{sol_A1.y[0, -1]:.6f}"},
@@ -730,6 +854,9 @@ def run_ode_solver():
         {"Metric": "A_switch_N_esc_t120", "Value": "<1 (extinct)"},
         {"Metric": "A_switch_time_below_1_cell_h", "Value": f"{t_ext_A0:.1f}"},
         {"Metric": "SilentFault_Ectopic_Aniche0_time_below_1_cell_h", "Value": f"{t_ext_silent:.1f}"},
+        {"Metric": "DualEscape_ZA_lamA1e-6_t120", "Value": f"{sol_dual_1e6.y[4, -1]:.3e}"},
+        {"Metric": "DualEscape_ZA_lamA1e-4_t120", "Value": f"{sol_dual_1e4.y[4, -1]:.3e}"},
+        {"Metric": "Branching_Pext_lam1e-8_munet+0.05", "Value": f"{p_ext_grid[np.argmin(np.abs(mu_net_vals-0.05)), 0]:.3f}"},
     ]
     with open("ode_summary.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["Metric", "Value"])
@@ -756,28 +883,30 @@ def run_ode_solver():
 
     axB = axes[0, 1]
     axB.axvspan(20, 25, color="#FADBD8", alpha=0.8, label="Fault pulse ($S=1, 20–25$ h)")
-    axB.axhline(z_star, color="#8E44AD", ls=":", lw=1.2, label=rf"Threshold $z^* = {z_star:.2f}$")
+    axB.axhline(z_star, color="#8E44AD", ls=":", lw=1.2, label=rf"Threshold $z^* = {z_star:.2f}$ ($P_{{FL}}={p_false_low*100:.0f}\%$)")
     axB.plot(t_eval, sol_A1.y[0], color="#922B21", lw=2.2, label=rf"Latched $z(t)$ ($z_{{\mathrm{{high}}}}={z_high:.2f}$)")
-    axB.plot(t_eval, sol_sub.y[0], color="#8E44AD", ls="-.", lw=1.6, label=r"Sub-threshold pulse $z\to 0$")
-    axB.plot(t_eval, sol_nl.y[0], color="#7F8C8D", ls="--", lw=1.7, label=r"Non-latched $z_{\mathrm{nl}}$ ($\beta=0$)")
+    axB.plot(t_stoch, traj_false_low, color="#D35400", lw=1.1, alpha=0.75, label=rf"Burst noise trip ($z^*={z_star:.2f}$)")
+    axB.plot(t_eval, sol_nl.y[0], color="#7F8C8D", ls="--", lw=1.6, label=r"Non-latched $z_{\mathrm{nl}}$ ($\beta=0$)")
     axB.plot(t_eval, hill_rep(np.clip(sol_A1.y[0], 0, 1), K_R, n_R, eps_R), color="#1E8449", lw=1.7, label=rf"Hill $f_R(z)$ (latched: {f_R_high:.3f})")
-    axB.plot(t_eval, hill_rep(np.clip(sol_nl.y[0], 0, 1), K_R, n_R, eps_R), color="#2980B9", ls=":", lw=1.9, label=r"Hill $f_R(z_{\mathrm{nl}})$ (rebounds)")
-    axB.set_title(r"B. Bistable $dz/dt$ Latch & Hill Repression $f_R(z)$", fontweight="bold", fontsize=10.5)
+    axB.plot(t_eval, hill_rep(np.clip(sol_nl.y[0], 0, 1), K_R, n_R, eps_R), color="#2980B9", ls=":", lw=1.8, label=r"Hill $f_R(z_{\mathrm{nl}})$ (rebounds)")
+    axB.set_title(rf"B. Bistable Latch & Stochastic False-Latching ($z^*_{{hard}}={z_star_hard:.2f}\Rightarrow P_{{FL}}={p_false_hard*100:.1f}\%$)", fontweight="bold", fontsize=9.2)
     axB.set_xlabel("Time (h)")
     axB.set_ylabel("Normalized state / repression factor")
     axB.set_xlim(0, 120)
     axB.set_ylim(-0.03, 1.06)
     axB.grid(alpha=0.25, ls=":")
-    axB.legend(loc="center right", fontsize=6.7, framealpha=0.92)
+    axB.legend(loc="center right", fontsize=6.4, framealpha=0.92)
 
     axC = axes[1, 0]
     axC.axvspan(20, 25, color="#FADBD8", alpha=0.7, label="Fault ($S=1$) & $A_{\\mathrm{sys}}:1\\to 0$")
     axC.axhline(1.0, color="#7F8C8D", ls=":", lw=1.0)
-    axC.semilogy(t_eval, np.maximum(sol_A1.y[1], 1.0), color="#2980B9", lw=1.6, ls="--", label=r"$N_{\mathrm{intact}}$ ($A=1$)")
+    axC.semilogy(t_eval, np.maximum(sol_A1.y[1], 1.0), color="#2980B9", lw=1.5, ls="--", label=r"$N_{\mathrm{intact}}$ ($A=1$)")
     axC.semilogy(t_eval, np.maximum(sol_A1.y[2], 1.0), color="#C0392B", lw=2.1, label=r"$N_{\mathrm{esc}}$ ($A=1$, outgrowth)")
     axC.semilogy(t_eval, np.maximum(sol_A0.y[2], 1.0), color="#145A32", lw=2.1, label=rf"$N_{{\mathrm{{esc}}}}$ ($A_{{\mathrm{{sys}}}}:1\to 0$, $<1$ by {t_ext_A0:.0f} h)")
     axC.semilogy(t_eval, np.maximum(sol_silent_ectopic.y[1] + sol_silent_ectopic.y[2], 1.0),
-                 color="#8E44AD", lw=2.1, ls="-.", label=rf"Silent fault ($S=0, A_{{\mathrm{{niche}}}}=0$, $<1$ by {t_ext_silent:.0f} h)")
+                 color="#8E44AD", lw=2.0, ls="-.", label=rf"Silent fault ($S=0, A_{{\mathrm{{niche}}}}=0$, $<1$ by {t_ext_silent:.0f} h)")
+    axC.semilogy(t_eval, np.maximum(sol_dual_1e4.y[4], 1.0),
+                 color="#D35400", lw=1.9, ls=(0, (3, 1, 1, 1)), label=r"Dual-escape $N_{ZA}$ ($\lambda_A=10^{-4}$)")
     axC.set_xlabel("Time (h)")
     axC.set_ylabel("Cell count (log scale; 1 = extinct)")
     axC.set_xlim(0, 120)
@@ -785,9 +914,9 @@ def run_ode_solver():
     axC.grid(alpha=0.25, ls=":", which="both")
 
     axC2 = axC.twinx()
-    l1, = axC2.semilogy(t_eval, np.maximum(R_tot_A1, 0.7 * tumor_gate), color="#E67E22", lw=1.7, ls="-.",
+    l1, = axC2.semilogy(t_eval, np.maximum(R_tot_A1, 0.7 * tumor_gate), color="#E67E22", lw=1.6, ls="-.",
                         label=r"$R_{\mathrm{total}}$ upper bd ($A=1$)")
-    l2, = axC2.semilogy(t_eval, np.maximum(R_tot_A0, 0.7 * tumor_gate), color="#27AE60", lw=1.6, ls=":",
+    l2, = axC2.semilogy(t_eval, np.maximum(R_tot_A0, 0.7 * tumor_gate), color="#27AE60", lw=1.5, ls=":",
                         label=r"$R_{\mathrm{total}}$ upper bd ($A_{\mathrm{sys}}:1\to 0$)")
     axC2.set_ylim(0.7 * tumor_gate, 3e8 * tumor_gate)
     axC2.set_ylabel(r"Upper-bound $R_{\mathrm{total}}$ (units/h)", fontsize=8.4, color="#B9770E")
@@ -795,8 +924,8 @@ def run_ode_solver():
 
     h1, lbl1 = axC.get_legend_handles_labels()
     axC.legend(h1 + [l1, l2], lbl1 + [l1.get_label(), l2.get_label()],
-               loc="lower left", fontsize=6.0, framealpha=0.92)
-    axC.set_title("C. Systemic Withdrawal vs. Silent-Fault Spatial Niche ($A_{\\mathrm{niche}}=0$)", fontweight="bold", fontsize=9.8)
+               loc="lower left", fontsize=5.8, framealpha=0.92)
+    axC.set_title("C. Containment, Silent-Fault Niche & Dual-Escape ($N_{ZA}$)", fontweight="bold", fontsize=9.6)
 
     axD = axes[1, 1]
     X, Y = np.meshgrid(lam_vals, mu_net_vals)
@@ -804,12 +933,15 @@ def run_ode_solver():
                          norm=LogNorm(vmin=1.0, vmax=K_cap))
     cbarD = fig.colorbar(pcm, ax=axD, fraction=0.046, pad=0.03)
     cbarD.set_label(r"Final $N_{\mathrm{esc}}(120\,\mathrm{h})$ (1 = floor)", fontsize=8.3)
-    axD.axhline(0.0, color="#FFFFFF", ls="--", lw=1.8, label=r"Boundary ($\mu_{\mathrm{growth}}-\delta=0$)")
+    axD.axhline(0.0, color="#FFFFFF", ls="--", lw=1.6, label=r"Boundary ($\mu_{\mathrm{growth}}-\delta=0$)")
+    cs = axD.contour(X, Y, p_ext_grid, levels=[0.50, 0.95], colors=["#5DADE2", "#82E0AA"], linewidths=1.6, linestyles=["-", ":"])
+    axD.plot([], [], color="#5DADE2", lw=1.6, ls="-", label=r"Branching $P_{\mathrm{ext}} = 0.50$")
+    axD.plot([], [], color="#82E0AA", lw=1.6, ls=":", label=r"Branching $P_{\mathrm{ext}} = 0.95$")
     axD.set_xscale("log")
     axD.set_xlabel(r"Replication-linked escape $\lambda_{\mathrm{rep}}$ ($\mathrm{div}^{-1}$)")
     axD.set_ylabel(r"Net passive growth $\mu_{\mathrm{growth}}-\delta$ ($\mathrm{h}^{-1}$)")
-    axD.set_title(r"D. Finite-Horizon Escape Phase Diagram ($t = 120\,\mathrm{h}$)", fontweight="bold", fontsize=10.3)
-    axD.legend(loc="lower right", fontsize=7.4, framealpha=0.88)
+    axD.set_title(r"D. Escape Phase & Branching $P_{\mathrm{ext}}$ Contours ($t=120\,\mathrm{h}$)", fontweight="bold", fontsize=9.8)
+    axD.legend(loc="lower right", fontsize=6.7, framealpha=0.90)
 
     fig.suptitle("Continuous-Time Biophysical Relaxation, Bistable Latching, and Containment Modes",
                  fontsize=12.6, fontweight="bold", y=0.995)

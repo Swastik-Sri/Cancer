@@ -5,16 +5,16 @@ Department of Electrical Engineering, Dayalbagh Educational Institute, Agra, Ind
 ORCID: https://orcid.org/0009-0005-8832-0280  
 Corresponding author: srivastavaswastik90@gmail.com
 
-**Manuscript type:** Research Article *(Target journal: IEEE Transactions on NanoBioscience)*  
-**Validation scope:** Conceptual architecture, discrete state-table and CTL temporal-property checking, and biophysical simulation; no wet-lab, animal, or clinical validation has been performed.
+**Manuscript type:** Research Article *(Target journal: BioSystems)*  
+**Validation scope:** Conceptual architecture, design-time discrete specification checking, and biophysical simulation; no wet-lab, animal, or clinical validation has been performed.
 
 ---
 
 ## Abstract
 
-Live tumor-targeting bacteria couple localized colonization with *in situ* payload delivery, yet living medicines demand stronger safety guarantees than tumor tropism alone. Although hypoxia promoters, quorum lysis, ultrasound thermal switches, multi-biosensor AND gates, surface encapsulation, and kill switches have each been demonstrated experimentally, they are rarely specified as a unified architecture with explicit failure semantics and biophysical relaxation criteria. Here we present a chassis-independent, three-layer safety-interlock specification paired with a two-part Verilog artifact (`safety_interlock.v`: a strictly combinational Cello-compatible gate module plus a behavioral sequential RTL module) and an *Escherichia coli* Nissle 1917 reference genetic blueprint. The architecture separates targeting and authorization—hypoxia ($H_{i,t}$), local density ($Q_{i,t}$), external clinician enable ($T(x_{i,t},t)$), and an optional debounce filter ($D_{i,t}$)—from active safety supervision (fault $S_{i,t}$ and permissive cue $M_t$) and passive containment ($A$, permissive-high). We distinguish *clinician-withdrawn systemic auxotrophy* ($A_{\text{sys}}(t)$, sharing silent-fault failures with $M_t$) from *niche-restricted spatial auxotrophy* ($A_{\text{niche}}(x)$, active *a priori* outside tumors), and non-lytic chromosome cleavage from lytic kill switches that risk acute endotoxin shock. Finite-state CTL model checking confirms mutual exclusion, monotonic latching ($Z_{i,t} = Z_{i,t-1} + S_{i,t} + \bar{M}_t$), and fault capture across all 44 reachable states. Continuous-time ODEs incorporating an output-promoter leakage floor ($\epsilon_{\text{out}}$), fever-rejecting thermal cooperativity, a bistable latching threshold ($dz/dt$), cooperative repression ($f_R(z)$), and replication-linked mutation illustrate how spatial $A_{\text{niche}}$ resolves silent-fault common-mode failure ($S=0, M=1$). Across 30-seed agent-based benchmarks and multi-regime sensitivity sweeps, clinician-gated layering substantially lowers false-discovery and post-fault release relative to hypoxia-only gating while exposing residual risks from ultrasound spillover, imperfect fault sensing, and kill-lag kinetics. These results establish a machine-checkable control contract rather than empirical safety evidence.
+Live tumor-targeting bacteria couple localized colonization with *in situ* payload delivery, yet living medicines demand stronger safety guarantees than tumor tropism alone. Although hypoxia promoters, quorum lysis, ultrasound thermal switches, multi-biosensor AND gates, surface encapsulation, and kill switches have each been demonstrated experimentally, they are rarely specified as a unified architecture with explicit failure semantics and biophysical relaxation criteria. Here we present a chassis-independent, three-layer safety-interlock specification paired with a two-part Verilog artifact (`safety_interlock.v`: a strictly combinational Cello-compatible gate module plus a behavioral sequential RTL module) and an *Escherichia coli* Nissle 1917 reference genetic blueprint. The architecture separates targeting and authorization—hypoxia ($H_{i,t}$), local density ($Q_{i,t}$), external clinician enable ($T(x_{i,t},t)$), and an optional debounce filter ($D_{i,t}$)—from active safety supervision (fault $S_{i,t}$ and permissive cue $M_t$) and passive containment ($A$, permissive-high). We distinguish *clinician-withdrawn systemic auxotrophy* ($A_{\text{sys}}(t)$, sharing silent-fault failures with $M_t$) from *niche-restricted spatial auxotrophy* ($A_{\text{niche}}(x)$, restricting normoxic blood/organ colonization *a priori*), and non-lytic chromosome cleavage from lytic kill switches that risk acute endotoxin shock. Design-time CTL checking across 44 reachable states confirms mutual exclusion, monotonic latching ($Z_{i,t} = Z_{i,t-1} + S_{i,t} + \bar{M}_t$), fault capture, and non-vacuous liveness (`EF(R)`). Continuous-time ODEs with an output-promoter leakage floor ($\epsilon_{\text{out}}$), fever-rejecting thermal cooperativity, stochastic bistable thresholding ($dz/dt$), cooperative repression ($f_R(z)$), branching-process extinction, and dual-escape kinetics expose noise-induced false latching and double-escape limits. Across 30-seed agent-based benchmarks and ablations (including $T \cdot \bar{Z}$), clinician-gated layering substantially improves precision while quantifying tradeoffs under modeled ultrasound spillover, imperfect fault sensing, and kill-lag kinetics.
 
-**Keywords:** synthetic biology; bacterial cancer therapy; genetic logic gates; biocontainment; safety interlock; CTL model checking
+**Keywords:** synthetic biology; bacterial cancer therapy; genetic logic gates; biocontainment; safety interlock; CTL specification checking
 
 ---
 
@@ -26,17 +26,17 @@ The biological autonomy that makes bacteria therapeutically attractive simultane
 
 Synthetic biology already provides mature molecular primitives for each function. Modular bacterial AND and NOR gates enable multi-signal integration [16–18], automated genetic circuit compilers map combinational Verilog hardware specifications onto transcriptional parts [19], bistable toggle switches encode durable cellular memory [20, 21], and quorum-sensing oscillators coordinate population-wide control and lysis [7, 10, 11, 22]. Spatially targeted focused ultrasound (FUS) coupled to thermal repressor switches provides a non-invasive external authorization channel [12, 23]. On the containment side, Deadman and Passcode kill switches [24], evolutionarily stabilized toxin–antitoxin modules [25], redundant CRISPR-based containment circuits [13], multilayered riboregulator safeguards [26], synthetic amino-acid auxotrophies [27], multi-biosensor essential-gene AND gates [14], and inducible capsular polysaccharide shielding [15] offer complementary mechanisms to restrict persistence, biomass toxicity, and escape [28].
 
-What remains underdeveloped is a unified safety-interlock specification linking these primitives with explicit state semantics. Individual components are typically characterized in isolation—a promoter by its fold-induction, a quorum switch by its density threshold, a kill switch by its escape frequency—leaving system-level safety semantics implicit. Critical architectural questions often remain unformalized: Which signal conjunction is necessary for payload release? Does a safety fault latch permanently, or can a transient fault clear and permit reactivation? Does a dwell timer serve as a noise-rejecting debounce filter or as an autonomous bypass of clinician authorization? When does passive auxotrophy share a common-mode clinical failure with an active kill switch?
+What remains underdeveloped is a unified safety-interlock specification linking these primitives with explicit state semantics. Individual components are typically characterized in isolation—a promoter by its fold-induction, a quorum switch by its density threshold, a kill switch by its escape frequency—leaving system-level safety semantics implicit. Critical architectural questions often remain unformalized: Which signal conjunction is necessary for payload release? Does a safety fault latch permanently, or can a transient fault clear and permit reactivation? Does a dwell timer serve as a noise-rejecting debounce filter or as an autonomous bypass of clinician authorization? How much specificity do endogenous tumor gates ($H, Q$) add once FUS ($T$) and shutdown ($Z$) exist?
 
-This computational methodology paper addresses that formalization gap through five contributions:
+This work addresses that formalization gap through five contributions:
 
 1. **Three-Layer Interlock Specification & Common-Mode Analysis:** A chassis-independent architecture separating targeting/authorization (Layer 1), active latched safety supervision (Layer 2), and passive containment plus shutdown actuation (Layer 3), explicitly distinguishing clinician-withdrawn systemic auxotrophy ($A_{\text{sys}}(t)$) from niche-restricted spatial auxotrophy ($A_{\text{niche}}(x)$) and non-lytic cleavage from lytic endotoxin risk.
-2. **Concrete *E. coli* Nissle 1917 Blueprint & Verilog Specification:** A part-level reference instantiation table mapping all eight signals onto orthogonal, chromosomally integrated regulators and non-overlapping loci, accompanied by a two-part Verilog module (`safety_interlock.v`) separating combinational Cello synthesis from sequential RTL.
-3. **Discrete State-Table & CTL Temporal-Property Checking:** Indexed Boolean equations distinguishing no-persistence-timer, debounced, and autonomous modes, paired with exhaustive checking across the 16-state slice, 128-state table, and a 44-state reachable Kripke transition system verifying five CTL invariants (`ctl_verification.csv`).
-4. **Biophysically Refined Continuous-Time ODEs:** Leaky Hill transfer curves with an irreducible output-promoter floor ($\epsilon_{\text{out}}$), fever-rejecting thermal cooperativity ($n_T = 12$), a bistable latching ODE ($dz/dt$ with $-\delta_z z$ creating threshold $z^*$) and non-latched comparison ($\beta = 0$), cooperative Hill transcriptional repression ($f_R(z)$), replication-linked mutation, and a three-scenario comparison proving why spatial $A_{\text{niche}} = 0$ breaks silent-fault common-mode failure.
-5. **Matched-Trajectory Benchmark & Multi-Regime Sensitivity Sweeps:** A 30-seed agent-based simulation across eight operating policies (with live-only quorum sensing and realistic ultrasound spillover) plus multi-regime sensitivity sweeps (varying FUS-to-inflammation separation, lead-in mismatch, sensor noise, and hard-cutoff vs. diffusing autoinducer fields).
+2. **Concrete *E. coli* Nissle 1917 Blueprint & Two-Part Verilog:** A part-level reference instantiation table mapping all eight signals onto orthogonal, chromosomally integrated regulators and non-overlapping loci (~17.2 kb total footprint), accompanied by a two-part Verilog module (`safety_interlock.v`, Appendix A) separating combinational Cello synthesis from sequential RTL.
+3. **Design-Time Discrete State-Table & CTL Specification Checking:** Indexed Boolean equations distinguishing no-persistence-timer, debounced, and autonomous modes, paired with exhaustive checking across the 16-state slice, 128-state table, and a 44-state reachable Kripke transition system verifying both safety (`AG`) and non-vacuous liveness (`EF`) properties (`ctl_verification.csv`).
+4. **Biophysically Refined Continuous-Time & Stochastic ODEs:** Leaky Hill transfer curves with an output-promoter floor ($\epsilon_{\text{out}}$), fever-rejecting thermal cooperativity ($n_T = 12$), stochastic Langevin false-latching on $z(t)$, cooperative Hill repression ($f_R(z)$), branching-process extinction contours, and dual-escape dynamics illustrating how spatial $A_{\text{niche}}$ mitigates silent-fault common-mode failure while remaining vulnerable to independent double-escape mutations ($\lambda_A$).
+5. **Matched-Trajectory Benchmark, $T \cdot \bar{Z}$ Ablation & Sensitivity Sweeps:** A 30-seed agent-based simulation across ten policies (including $T$ only and $T \cdot \bar{Z}$ ablations on an efficacy–safety Pareto plane) plus multi-regime sensitivity sweeps (varying FUS-to-inflammation separation, lead-in mismatch, sensor noise, and diffusing autoinducer fields).
 
-This manuscript is a computational methodology and control specification framework; no wet-lab constructs, animal studies, or clinical interventions are claimed.
+This manuscript is a conceptual control specification and computational design framework; no wet-lab constructs, animal studies, or clinical interventions are claimed.
 
 ---
 
@@ -51,27 +51,27 @@ Major bacterial cancer-therapy chassis do not share a single biological "tumor s
 | Platform | Activation or Localization Mechanism | Existing Safety Mechanism in Cited Literature | Framework Role & Architectural Limitation |
 | :--- | :--- | :--- | :--- |
 | *C. novyi*-NT | Obligate anaerobe; spore germination restricted to hypoxic tumor cores [3, 4] | Deletion of major alpha-toxin pathogenicity locus | Strong precedent for $H$; natural hypoxia tropism lacks external shutoff ($T/S$) and suffered clinical sepsis/gas gangrene [4]. |
-| Attenuated *S. typhimurium* | Tumor tropism; HIP-1 hypoxia promoter [5, 6]; quorum-synchronized lysis [7] | VNP20009 purine auxotrophy and lipid A (*msbB*) endotoxin modification [5] | Supports $H$, $Q$ (via SLC [7]), passive $A$, and LPS attenuation; systemic colonization and toxicity remain decoupled [5]. |
+| Attenuated *S. typhimurium* | Tumor tropism; engineered HIP-1 hypoxia promoter [5, 6]; quorum-synchronized lysis [7] | VNP20009 purine auxotrophy and lipid A (*msbB*) endotoxin modification [5] | Supports $H$, $Q$ (via SLC [7]), passive $A$, and LPS attenuation; systemic colonization and toxicity remain decoupled [5]. |
 | *Bifidobacterium longum* | Anaerobic localization and selective proliferation in hypoxic solid tumors [8] | Non-pathogenic commensal profile and anaerobic growth restriction | Precedent for $H$; lacks engineered active kill switch ($Z$) or external enable ($T$) in foundational work. |
 | Attenuated *L. monocytogenes* | Intracellular antigen delivery inside APCs and T-cell stimulation [9] | Dual *actA/inlB* virulence deletions | Shows independent supervision ($S/M/Z$) and attenuation ($A$) generalize; intracellular niche constrains extracellular $Q$ and $M$. |
-| Engineered *E. coli* Nissle 1917 | Quorum lysis [10, 11], FUS thermal switches [12], hypoxia+pH+lactate AND biosensors [14] | Redundant CRISPR kill switches [13]; programmable iCAP surface encapsulation [15] | Most complete experimental precedent covering $H, Q, T, Z, A_{\text{niche}}$, and biomass/immune shielding [10–15]. |
+| Engineered *E. coli* Nissle 1917 | Quorum lysis [10, 11], FUS thermal switches [12], hypoxia+lactate AND biosensors [14] | Redundant CRISPR kill switches [13]; programmable `iCAP` surface encapsulation [15] | Most complete experimental precedent covering $H, Q, T, Z, A_{\text{niche}}$, and biomass/immune shielding [10–15]. |
 
-*Clostridium* provides the clearest natural coupling between hypoxia and activation [3], while phase I clinical experience exposed severe off-target and systemic toxicity risks [4]. *Salmonella* demonstrates engineered hypoxia gating via HIP-1 [6], metabolic and endotoxin attenuation via purine auxotrophy and *msbB* deletion in VNP20009 [5], and synchronized quorum lysis *in vivo* [7]. *Bifidobacterium* confirms anaerobic localization in an unrelated genus [8], whereas *Listeria* vaccines (ANZ-100/CRS-207) illustrate an intracellular immunotherapy paradigm where host membranes complicate extracellular quorum accumulation ($Q$) and small-molecule survival cue ($M$) delivery [9]. *E. coli* Nissle 1917 has served as the primary chassis for quorum-delivered nanobodies [10, 11], FUS thermal switches [12], CRISPR-Cas9 kill switches [13], **multi-biosensor hypoxia + pH + lactate AND-gate essential-gene tropism** (Chien et al. [14]), and **inducible capsular polysaccharide (iCAP) surface encapsulation** (Harimoto et al. [15]) to modulate systemic immune clearance and biomass toxicity.
+*Clostridium* provides the clearest natural coupling between hypoxia and activation [3], while phase I clinical experience exposed severe off-target and systemic toxicity risks [4]. *Salmonella* demonstrates engineered hypoxia gating via HIP-1 [6], metabolic and endotoxin attenuation via purine auxotrophy and *msbB* deletion in VNP20009 [5], and synchronized quorum lysis *in vivo* [7]. *Bifidobacterium* confirms anaerobic localization in an unrelated genus [8], whereas *Listeria* vaccines (ANZ-100/CRS-207) illustrate an intracellular immunotherapy paradigm where host membranes complicate extracellular quorum accumulation ($Q$) and small-molecule survival cue ($M$) delivery [9]. *E. coli* Nissle 1917 has served as the primary chassis for quorum-delivered nanobodies [10, 11], FUS thermal switches [12], CRISPR-Cas9 kill switches [13], **multi-biosensor hypoxia + lactate AND-gate essential-gene tropism** (Chien et al. [14]), and **inducible capsular polysaccharide (`iCAP`) surface encapsulation** (Harimoto et al. [15]) to modulate systemic immune clearance and biomass toxicity.
 
 ### 2.2 Genetic logic primitives, quorum gating, and cellular memory hazards
 
-Modular transcriptional AND gates [16], multicellular NOR wiring [17], and layered single-cell logic programs [18] establish that multi-input decision circuits are biologically realizable in bacteria. Automated design tools such as Cello translate Verilog hardware descriptions into genetic gate assignments [19]. The present framework adopts the specification discipline of digital design—named signals, explicit polarity, truth tables, Verilog synthesis, and temporal-property checking—at the policy level preceding DNA synthesis.
+Modular transcriptional AND gates [16], multicellular NOR wiring [17], and layered single-cell logic programs [18] establish that multi-input decision circuits are biologically realizable in bacteria. Automated design tools such as Cello translate combinational Verilog hardware descriptions into genetic gate assignments [19]. The present framework adopts the specification discipline of digital design—named signals, explicit polarity, truth tables, Verilog modules, and temporal-property checking—at the policy level preceding DNA synthesis.
 
 Genetic memory introduces asymmetric risks in safety-critical circuits. Latching an emergency shutdown state ($Z$) via bistable transcriptional feedback [20, 21] or CRISPR chromosome cleavage [13] is desirable because it prevents transient faults from clearing and re-enabling payload expression. Conversely, latching a release-permissive state can preserve stale authorization after microenvironmental conditions change. Likewise, quorum sensing [22] and synchronized lysis circuits (SLCs) [7, 10, 11] provide credible population-scale control ($Q$), yet two distinctions are essential: (i) cell density is not synonymous with tumor identity (dense aggregates in abscesses or biofilms can satisfy $Q$ outside the target lesion), and (ii) **non-lytic quorum-activated promoters** fit directly into the transcriptional gate $R_{i,t}$, whereas **lytic SLCs** couple $Q = 1$ directly to phage-mediated cell death ($\phi X174 E$), generating pulsed release and endogenous density oscillations that interact nonlinearly with $T$ and $Z$.
 
 ### 2.3 External actuation, biomass/endotoxin hazards, and common-mode containment failures
 
-Focused-ultrasound thermal switches provide spatiotemporal clinician authorization ($T$) by converting non-invasive acoustic heating into localized gene expression *in vivo* [12, 23]. In *E. coli* Nissle 1917, Abedi et al. [12] demonstrated `TlpA39`/`TcI42` thermal repressors driving **Bxb1 serine integrase** to catalyze irreversible *attP*/*attB* promoter inversion. While memory-locked FUS reduces required heating duration, it causes $T_{i,t}$ to remain permanently $1$ even if bacteria migrate out of the heated zone, making shutdown dominance ($R_{i,t} \cdot Z_{i,t} = 0$) even more critical than with reversible thermal repressors.
+Focused-ultrasound thermal switches provide spatiotemporal clinician authorization ($T$) by converting non-invasive acoustic heating into localized gene expression *in vivo* [12, 23]. In *E. coli* Nissle 1917, Abedi et al. [12] demonstrated `TcI42` ($T_m \approx 42^\circ\text{C}$) and `TlpA39` ($T_m \approx 39^\circ\text{C}$) thermal repressors driving **Bxb1 serine integrase** to catalyze irreversible *attP*/*attB* promoter inversion. Choosing a reversible thermal architecture over Bxb1 memory avoids stale authorization after cell migration, but imposes a **CEM43 cumulative thermal-dose tradeoff**: holding mild hyperthermia ($\ge 42^\circ\text{C}$) continuously for multi-hour therapy risks normal-tissue thermal damage compared with brief FUS pulses triggering integrase memory.
 
-Critically, evaluating safety architectures requires separating **two failure dimensions** rarely disambiguated in synthetic biology specifications:
+Evaluating safety architectures also requires separating **two failure dimensions** rarely disambiguated in synthetic biology specifications:
 
-1. **Non-lytic vs. lytic shutdown toxicity:** Triggering a **lytic** kill switch (e.g., $\phi X174 E$ or pore-forming toxins) at high systemic bacterial burden acutely releases lipopolysaccharide (LPS) and cell-wall debris, risking septic shock. By contrast, **non-lytic growth arrest or intracellular Cas9 chromosome cleavage** [13, 25] halts division and transcription without sudden membrane rupture. Layers 1–3 directly govern *payload release* and *viable biomass expansion*, whereas acute endotoxin reactogenicity requires orthogonal **chassis-level structural attenuation** (such as *msbB* lipid A modification [5] or inducible iCAP surface encapsulation [15]).
-2. **Systemic vs. spatial common-mode failure between $M_t$ and $A$:** Active kill switches ($M_t, S_{i,t} \to Z_{i,t}$) [13, 24, 25] and passive containment ($A$) [5, 14, 26, 27] use orthogonal *intracellular* mechanisms [28]. However, if $A$ is implemented as a **clinician-withdrawn systemic supplement** ($A_{\text{sys}}(t)$, e.g., an orally dosed synthetic amino acid), withdrawing $M_t$ and $A_{\text{sys}}(t)$ relies on the **same clinical fault-detection trigger**: during a *silent fault* ($S=0$, $M$ and $A_{\text{sys}}$ both still administered), neither engages. True spatial defense-in-depth requires **niche-restricted auxotrophy** ($A_{\text{niche}}(x)$)—such as essential genes gated by tumor hypoxia/lactate/pH AND logic [14] or tumor-enriched metabolites—where $A_{\text{ectopic}} = 0$ *a priori* outside the tumor without requiring fault detection.
+1. **Non-lytic vs. lytic shutdown toxicity:** Triggering a **lytic** kill switch (e.g., $\phi X174 E$ or pore-forming toxins) at high systemic bacterial burden acutely releases lipopolysaccharide (LPS) and cell-wall debris, risking septic shock. By contrast, **non-lytic growth arrest or intracellular Cas9 chromosome cleavage** [13, 25] halts division and transcription without sudden membrane rupture. Layers 1–3 directly govern *payload release* and *viable biomass expansion*, whereas acute endotoxin reactogenicity requires orthogonal **chassis-level structural attenuation** (such as *msbB* lipid A modification [5] or inducible `iCAP` surface encapsulation [15]).
+2. **Systemic vs. spatial common-mode failure between $M_t$ and $A$:** Active kill switches ($M_t, S_{i,t} \to Z_{i,t}$) [13, 24, 25] and passive containment ($A$) [5, 14, 26, 27] use orthogonal *intracellular* mechanisms [28]. However, if $A$ is implemented as a **clinician-withdrawn systemic supplement** ($A_{\text{sys}}(t)$, e.g., an orally dosed synthetic amino acid), withdrawing $M_t$ and $A_{\text{sys}}(t)$ relies on the **same clinical fault-detection trigger**: during a *silent fault* ($S=0$, $M$ and $A_{\text{sys}}$ both still administered), neither engages. By contrast, **niche-restricted auxotrophy** ($A_{\text{niche}}(x)$)—such as essential genes gated by hypoxia + lactate AND logic [14]—suppresses growth in **healthy normoxic, normolactate organs and the bloodstream** without fault detection, breaking the systemic common-mode failure of $A_{\text{sys}}$ (while acknowledging that abscesses, necrotic infections, and ischemic tissues can also supply hypoxia and lactate).
 
 ---
 
@@ -82,9 +82,9 @@ Critically, evaluating safety architectures requires separating **two failure di
 1. **Multi-Cue Coincidence:** No single endogenous cue ($H$ or $Q$ alone) may trigger payload release.
 2. **External Authorization:** Clinician-directed actuation ($T$) is required in the baseline configuration; any autonomous relaxation must be declared explicitly as a distinct operating mode.
 3. **Active Shutdown Latching:** Emergency shutdown ($Z$) must override every permissive targeting state and latch upon fault assertion ($S = 1$) or loss of an active permissive survival cue ($M = 0$).
-4. **Orthogonal Spatial & Non-Lytic Defense-in-Depth:** Passive containment ($A$) must operate independently of the transcriptional logic circuit and enforce strict net negative growth when non-permissive ($A = 0$: $\mu_{\text{growth}}(0) - \delta(0) < 0$; marginal equality $= 0$ merely halts expansion without clearing mutants). Whenever systemic silent faults are possible, $A$ should be instantiated as niche-restricted spatial containment ($A_{\text{niche}}(x)$) rather than solely clinician-withdrawn $A_{\text{sys}}(t)$, and $Z$ should favor non-lytic chromosome cleavage or growth arrest to limit acute LPS release.
+4. **Orthogonal Spatial & Non-Lytic Defense-in-Depth:** Passive containment ($A$) must operate independently of the transcriptional logic circuit and enforce strict net negative growth when non-permissive ($A = 0$: $\mu_{\text{growth}}(0) - \delta(0) < 0$; marginal equality $= 0$ merely halts expansion without clearing mutants). Whenever systemic silent faults are possible, $A$ should include niche-restricted spatial containment ($A_{\text{niche}}(x)$) rather than relying solely on clinician-withdrawn $A_{\text{sys}}(t)$, and $Z$ should favor non-lytic chromosome cleavage or growth arrest to limit acute LPS release.
 5. **Unambiguous State Semantics:** Any persistence filter ($D$) must distinguish between noise-rejecting debouncing (conjunctive, self-resetting) and clinician-free fallback (disjunctive), with explicit reset rules.
-6. **Biophysical Verifiability:** Every discrete state transition must map to continuous transfer functions, explicit latching kinetics, leakage bounds, and empirical fault-injection acceptance criteria.
+6. **Biophysical Verifiability:** Every discrete state transition must map to continuous transfer functions, explicit latching kinetics, noise-margin bounds, and empirical fault-injection acceptance criteria.
 
 ### 3.2 Signal Definitions, Indexing, and *E. coli* Nissle 1917 Reference Blueprint
 
@@ -94,30 +94,30 @@ Local signals are indexed by agent/cell $i$ and discrete step $t$ ($H_{i,t}, Q_{
 
 | Signal | Polarity | Logical Meaning | Plausible Biological / Physical Implementation | Principal Failure Mode |
 | :--- | :--- | :--- | :--- | :--- |
-| $H_{i,t}$ | Active-high ($0/1$) | Local hypoxia ($O_2 < K_H$) | FNR-regulated or HIP-1 hypoxia promoter [3, 6, 14] | Sterile inflammation, ischemia, or gut lumen hypoxia |
+| $H_{i,t}$ | Active-high ($0/1$) | Local hypoxia ($O_2 < K_H$) | `P_HIP1` or `P_pepT` FNR-regulated hypoxia promoter [3, 6, 14] | Sterile inflammation, ischemia, or gut lumen hypoxia |
 | $Q_{i,t}$ | Active-high ($0/1$) | Local live density ($c > K_Q$) | Non-lytic LuxI/LuxR quorum promoter (or pulsed SLC) [7, 10, 11, 22] | Dense non-target biofilm, abscess, or necrotic infection |
-| $T(x_{i,t},t)$ | Active-high ($0/1$) | Clinician external enable | Reversible FUS thermal repressor (preferred over Bxb1 memory [12]) | Focal spillover, fever triggering, or promoter leakage |
-| $D_{i,t}$ | Active-high ($0/1$) | Persistence debounce ($\tau$ steps of $H \cdot Q$) | Coherent type-1 feed-forward loop (C1-FFL) or degraded accumulator | Stale state persists after migration if reset is slow |
+| $T(x_{i,t},t)$ | Active-high ($0/1$) | Clinician external enable | Reversible `TcI42` ($T_m \approx 42^\circ\text{C}$) thermal repressor (or `TlpA` $43^\circ\text{C}$) [12] | Focal spillover, fever if $T_m < 41^\circ\text{C}$, or CEM43 heating burden |
+| $D_{i,t}$ | Active-high ($0/1$) | Persistence debounce ($\tau$ steps of $H \cdot Q$) | Coherent type-1 feed-forward loop (C1-FFL) via ECF $\sigma$-factor + `ssrA` | Stale state persists after migration if reset is slow |
 | $S_{i,t}$ | Fault-high ($0$ nominal) | Active safety fault or clinician stop | Orthogonal chemical stop inducer [13, 24, 25] | Silent failure ($S=0$ during adverse event); no universal spread sensor |
-| $M_t$ | Permissive-high ($1$ nominal) | Administered survival cue ($M_0 = 1$) | Small-molecule survival ligand repressing kill switch [24] | Premature washout causes false kill; ligand mimicry bypasses shutoff |
-| $A_{\text{niche}} / A_{\text{sys}}$ | Permissive-high ($1$ = permissive; $0$ = contained) | Spatial niche or systemic trophic barrier | Tumor-biosensor essential-gene AND [14], synthetic AA [27], riboregulator [26] | Cross-feeding/reversion; $A_{\text{sys}}$ shares silent-fault failure with $M_t$ |
-| $Z_{i,t}$ | Shutdown-high ($0$ nominal) | Latched active emergency shutdown | Non-lytic redundant CRISPR-Cas9 cleavage or toxin–antitoxin [13, 25] | Finite $\tau_{\text{kill}}$, mutational escape, or acute LPS if lytic |
+| $M_t$ | Permissive-high ($1$ nominal) | Administered survival cue ($M_0 = 1$) | Cumate (`P_cym/CymR`) survival cue repressing kill switch | Premature washout causes false kill; ligand mimicry bypasses shutoff |
+| $A_{\text{niche}} / A_{\text{sys}}$ | Permissive-high ($1$ = permissive; $0$ = contained) | Spatial normoxic/normolactate or systemic barrier | Hypoxia+lactate AND-gated $\Delta asd\;\Delta glmS$ [14], synthetic AA [27], riboregulator [26] | Abscess/ischemia confounds; cross-feeding/reversion ($\lambda_A$); $A_{\text{sys}}$ shares silent-fault failure with $M_t$ |
+| $Z_{i,t}$ | Shutdown-high ($0$ nominal) | Latched active emergency shutdown | Non-lytic redundant CRISPR-Cas9 cleavage or toxin–antitoxin [13, 25] | Finite $\tau_{\text{kill}}$, mutational escape, burst false-latching, or acute LPS if lytic |
 
-To bridge abstract block diagrams to wet-lab construction, Table 3 details a concrete **reference instantiation in *E. coli* Nissle 1917**, specifying candidate regulators, chromosomal integration loci (avoiding high-copy plasmid metabolic burden and loss), and orthogonal chemical inducers.
+Table 3 outlines a concrete **reference instantiation in *E. coli* Nissle 1917**, selecting strictly orthogonal regulators (`TetR`, `CymR`, `LacI`, `TcI42`, `ecf11`), non-overlapping chromosomal integration loci (`malEK`, `lacZ`, `yicS/nepI`, `attTn7`, `ybbD/nth`), and non-homologous hypoxia promoters (`P_HIP1` vs. `P_pepT`).
 
 **Table 3. Concrete *E. coli* Nissle 1917 reference genetic blueprint for the three-layer safety interlock.**
 
 | Role | Concrete Genetic Parts (*E. coli* Nissle 1917) | Approx. Size (kb) | Recommended Locus | Orthogonality & Burden Mitigation Notes |
 | :--- | :--- | :---: | :--- | :--- |
-| $H$ (Hypoxia) | `P_HIP1` (endogenous FNR-activated) | ~0.3 | `malEK` | Uses native `fnr`; distinct from `P_pepT` ($A_{\text{niche}}$) to prevent homologous recombination [6] |
+| $H$ (Hypoxia) | `P_HIP1` (*Salmonella*-engineered FNR promoter [6], heterologous in EcN) | ~0.3 | `malEK` | Distinct sequence from endogenous `P_pepT` ($A_{\text{niche}}$) avoids homologous recombination; shared FNR loss fails safe |
 | $Q$ (Density) | `P_luxI-luxI` + `luxR` driving `P_lux` (non-lytic) | ~2.1 | `lacZ` locus | Non-lytic `P_lux` avoids autonomous lysis oscillations; orthogonal to `P_lac-kfiC` |
-| $T$ (External) | `TlpA39` (reversible) + `P_tlpA` driving orthogonal T7/sigma or split activator | ~1.6 | `yicS/nepI` | Reversible `TlpA39` avoids permanent Bxb1 memory [12]; $K_T \ge 42^\circ\text{C}$ |
+| $T$ (External) | `TcI42` ($T_m \approx 42^\circ\text{C}$ [12]) + direct `P_lambda` repression (or compact ECF $\sigma$-factor) | ~1.5 | `yicS/nepI` | Rejects $\le 40^\circ\text{C}$ fevers (unlike `TlpA39` at $\sim 39^\circ\text{C}$); reversible gating avoids Bxb1 memory but requires CEM43 thermal-dose budgeting |
 | $D$ (Debounce) | C1-FFL: `P_HQ` $\to$ `ecf11` (ECF $\sigma$-factor, `ssrA/LAA`-tagged) + `P_HQ+ecf11` | ~1.0 | Co-located with $H/Q$ | Arabinose-independent synthetic activator; rapid `ssrA` proteolysis resets when $H \cdot Q = 0$ |
-| $S / M \to Z$ | `aTc/TetR` ($S$) + `cumate/CymR` ($M$) $\to$ bistable `cI/cro` latch [20, 21] + redundant `SpCas9` multi-locus gRNAs [13] | ~6.5 | Split across `attTn7` & `ybbD/nth` | `CymR` ($M$) is orthogonal to both `TetR` ($S$) and `LacI` (`iCAP`); `attTn7` (downstream of `glmS`) avoids colliding with $\Delta glmS$; non-lytic Cas9 cleavage limits acute LPS lysis |
-| $A_{\text{niche}}$ + LPS | `P_pepT` (hypoxia) + `P_lldPRD` (lactate) AND-gated $\Delta asd\;\Delta glmS$ essential genes [14] + $\Delta kfiC$ with IPTG-inducible `P_lac-kfiC` (`iCAP`) [15] | ~3.2 | Native `asd` / `glmS` / `kfiC` | Tumor tropism uses hypoxia + lactate on $\Delta asd\;\Delta glmS$ (Chien et al. [14]; pH+$\text{O}_2$ targets gut); distinct `P_HIP1`/`P_pepT` sequences avoid recombination while shared FNR loss fails safe; IPTG `iCAP` [15] is independent of cumate ($M$) |
-| **Total Footprint** | **Single-copy chromosomally integrated full stack** | **~14.7 kb** | **Non-overlapping loci** | **Chromosomal single-copy integration avoids plasmid loss and cuts metabolic load [13, 21, 28]** |
+| $S / M \to Z$ | `aTc/TetR` ($S$) + `cumate/CymR` ($M$) $\to$ bistable `cI/cro` latch [20, 21] + redundant `SpCas9` (~4.1 kb) + multi-locus gRNAs [13] | ~9.0 | Split across `attTn7` & `ybbD/nth` | `CymR` ($M$) is orthogonal to both `TetR` ($S$) and `LacI` (`iCAP`); `attTn7` (downstream of `glmS`) avoids colliding with $\Delta glmS$; non-lytic Cas9 cleavage limits acute LPS lysis |
+| $A_{\text{niche}}$ + LPS | `P_pepT` (endogenous EcN hypoxia) + `P_lldPRD` (lactate) AND-gated $\Delta asd\;\Delta glmS$ [14] + $\Delta kfiC$ with IPTG-inducible `P_lac-kfiC` (`iCAP`) [15] | ~3.3 | Native `asd` / `glmS` / `kfiC` | Hypoxia + lactate restricts healthy normoxic/normolactate tissues [14] (abscesses/ischemia remain confounds); IPTG `iCAP` [15] operates independently of cumate ($M$) |
+| **Total Footprint** | **Single-copy chromosomally integrated full stack** | **~17.2 kb** | **Non-overlapping loci** | **Chromosomal single-copy integration avoids plasmid loss and reduces metabolic burden [13, 21, 28]** |
 
-### 3.3 Boolean Equations, Verilog Specification, and CTL Temporal Semantics
+### 3.3 Boolean Equations, Two-Part Verilog Specification, and CTL Semantics
 
 Using $\cdot$ for AND, $+$ for OR, and an overbar ($\bar{X}$) for NOT, the latch initializes at $t = 0$ and updates recursively for $t \ge 1$:
 
@@ -129,21 +129,28 @@ By De Morgan's law, $\bar{Z}_{i,t} = \bar{Z}_{i,t-1} \cdot \bar{S}_{i,t} \cdot M
 2. **Noise-Hardened Debounced Mode ($D_{i,t}$):** Using 0-based indexing ($t \in \{0, 1, \dots\}$), for $t \ge \tau - 1$, $D_{i,t} = 1$ iff $H_{i,u} \cdot Q_{i,u} = 1$ continuously over $u \in [t-\tau+1, t]$ and $Z_{i,t} = 0$ ($D_{i,t} = 0$ for $t < \tau - 1$), resetting immediately whenever $H_{i,t} \cdot Q_{i,t} = 0$ or $Z_{i,t} = 1$: $R_{i,t}^{\text{deb}} = H_{i,t} \cdot Q_{i,t} \cdot D_{i,t} \cdot T_{i,t} \cdot \bar{Z}_{i,t}$
 3. **Autonomous Fallback Mode (Relaxed Authorization):** $R_{i,t}^{\text{auto}} = H_{i,t} \cdot Q_{i,t} \cdot (T_{i,t} + D_{i,t}) \cdot \bar{Z}_{i,t}$
 
-Because standard Cello [19] compiles **strictly combinational logic** (`assign` statements and structural gates, without clocked registers or feedback latches), the accompanying Verilog file (`safety_interlock.v`) explicitly separates two modules: (i) **`safety_interlock_comb`**, a strictly combinational Cello-compatible module mapping $(H, Q, T, D_{\text{in}}, S, M, A, Z_{\text{state}}) \to (Z_{\text{trig}}, R, R_{\text{eff}})$ where external stateful elements supply $Z_{\text{state}}$ and $D_{\text{in}}$ (noting that compiling $>3$ inputs in Cello requires a custom User Constraints File [UCF], and that $A$ is included in $R_{\text{eff}}$ solely as a logical steady-state abstraction rather than a transcriptional promoter input); and (ii) **`safety_interlock_rtl`**, a behavioral sequential RTL module capturing the synchronous latch (`Z <= Z | S | (~M)` with reset initialization `Z <= S | (~M)`) and dwell counter (`dwell`) for digital simulation. In wet-lab instantiation, those sequential elements must be implemented outside Cello via dedicated bistable transcriptional toggles [20, 21] and C1-FFL persistence circuits (Table 3). **Clinical re-arm procedure:** An irreversible genetic latch cannot be reset *in situ*; re-arming requires clearing the dosed cohort (e.g., via antibiotics) and re-administering a fresh batch with $M_0 = 1, S_{i,0} = 0$.
+Because standard Cello [19] compiles **strictly combinational logic** (`assign` statements and structural gates, without clocked registers or feedback latches), `safety_interlock.v` (full listing in Appendix A) explicitly separates two modules:
+
+- **`safety_interlock_comb`**: a strictly combinational Cello-compatible module mapping $(H, Q, T, D_{\text{in}}, S, M, A, Z_{\text{state}}) \to (Z_{\text{trig}}, R, R_{\text{eff}})$ where external stateful elements supply $Z_{\text{state}}$ and $D_{\text{in}}$ (noting that compiling $>3$ inputs in Cello requires a custom User Constraints File [UCF], and that $A$ is included in $R_{\text{eff}}$ solely as a logical steady-state abstraction rather than a transcriptional promoter input).
+- **`safety_interlock_rtl`**: a behavioral sequential RTL module capturing the clocked latch (`Z <= Z_next`) and dwell counter (`dwell`) for digital simulation, where `wire Z_next = Z | S | (~M);` gates `assign R = hq & auth_gate & (~Z_next);` directly—guaranteeing **zero 1-cycle post-fault payload leakage**. In wet-lab instantiation, those sequential elements are implemented outside Cello via dedicated bistable transcriptional toggles [20, 21] and C1-FFL persistence circuits (Table 3).
+
+**Clinical re-arm procedure:** An irreversible genetic latch cannot be reset *in situ*; re-arming requires clearing the dosed cohort (e.g., via antibiotics) and re-administering a fresh batch with $M_0 = 1, S_{i,0} = 0$.
 
 ![Three-layer safety-interlock architecture](figure1_architecture.png)  
 **Figure 1. Three-layer safety-interlock architecture (`make_framework_figure_v2.py`).** Layer 1 computes targeting coincidence ($H_{i,t} \cdot Q_{i,t}$), optional conjunctive persistence debouncing ($D_{i,t}$), and clinician authorization ($T(x_{i,t},t)$); the segregated dotted yellow relaxed-mode OR gate receives both $D_{i,t}$ and optional $T$. Layer 2 initializes $Z_{i,0} = S_{i,0} + \bar{M}_0$ and latches $Z_{i,t} = Z_{i,t-1} + S_{i,t} + \bar{M}_t$, overriding Layer 1 via $\bar{Z}_{i,t}$. Layer 3 separates the non-lytic kill-switch actuator ($\gamma_Z = \ln 2 / \tau_{\text{kill}}$) from permissive-high passive containment ($A = 1$: permissive; $A = 0$: $\mu_{\text{growth}} < \delta$).
 
-### 3.4 Exhaustive State-Table and CTL Finite-State Property Checking
+### 3.4 Design-Time State-Table and CTL Specification Checking
 
-Table 4 presents the **16-state nominal-supervision slice** ($M_t = 1, Z_{i,t-1} = 0, A_t = 1$, no persistence timer; `truth_table.csv`), alongside the 128-state table omitting $D_{i,t}$ (`truth_table_full_128.csv`, where unreachable combinations with independent $D_{i,t}=1$ while $H_{i,t}=0$ or $Z_{i,t}=1$ represent *stuck-at-1 fault states* of $D$). Beyond static Boolean tables, an exact finite-state Kripke model checker in `simulation_v2.py` (`ctl_verification.csv`) explores all **44 reachable states** of $(Z, \text{dwell} \in \{0..3\}, H, Q, T, S, M)$ under $\tau = 3$ and verifies five Computation Tree Logic (CTL) temporal properties:
-- `AG((R_base | R_deb | R_auto) -> !Z)` (Safety / shutdown dominance across all modes)
+Table 4 presents the **16-state nominal-supervision slice** ($M_t = 1, Z_{i,t-1} = 0, A_t = 1$, no persistence timer; `truth_table.csv`), alongside the 128-state table omitting $D_{i,t}$ (`truth_table_full_128.csv`, where unreachable combinations with independent $D_{i,t}=1$ while $H_{i,t}=0$ or $Z_{i,t}=1$ represent *stuck-at-1 fault states* of $D$). Beyond static Boolean tables, a finite-state Kripke specification checker in `simulation_v2.py` (`ctl_verification.csv`) explores all **44 reachable states** of $(Z, \text{dwell} \in \{0..3\}, H, Q, T, S, M)$ under $\tau = 3$ and verifies five safety (`AG`) properties **plus four non-vacuity/liveness (`EF`) properties**:
+
+- `AG((R_base | R_deb | R_auto) -> !Z)` (Shutdown dominance across all modes)
 - `AG(Z -> AX(Z))` (Monotonic irreversible latching)
 - `AG((S | !M) -> Z)` (Immediate single-step fault capture)
 - `AG(R_deb -> (D & H & Q & T & !Z))` (Debounced gate soundness)
 - `AG(Z -> (dwell=0 & D=0))` (Fault latch clears persistence timer)
+- `EF(R_base)`, `EF(R_deb)`, `EF(R_auto)`, and `EF(Z)` from **all** armed ($Z = 0$) states (confirming non-vacuous reachability of every release mode within $\tau = 3$ steps as well as fault shutdown).
 
-*(Note: Continuous hybrid ODE dynamics in Section 3.5 are evaluated numerically rather than formally verified via hybrid model checking.)*
+*(Note: This finite-state CTL check verifies design-time logical consistency of the discrete control specification; continuous hybrid ODE dynamics in Section 3.5 are analyzed numerically rather than formally verified via hybrid model checking.)*
 
 **Table 4. Baseline 16-state nominal-supervision truth table ($M_t = 1$, $Z_{i,t-1} = 0$, $A_t = 1$, no persistence timer).**
 
@@ -166,7 +173,7 @@ Table 4 presents the **16-state nominal-supervision slice** ($M_t = 1, Z_{i,t-1}
 | **1** | **1** | **1** | **0** | **1** | **0** | **1** | **Release permitted (sole permissive baseline state)** |
 | 1 | 1 | 1 | 1 | 0 | 1 | 0 | Fault overrides full targeting coincidence |
 
-### 3.5 Biophysically Refined Continuous-Time ODEs
+### 3.5 Biophysically Refined Continuous-Time, Stochastic & Dual-Escape ODEs
 
 Each Layer 1 input obeys a leaky Hill transfer function:
 
@@ -176,9 +183,9 @@ where $\Theta = \max(0, \mathcal{T}_{\text{local}} - 37^\circ\text{C})$. The int
 
 $$G(O_2, c, \Theta) = \epsilon_{\text{out}} + (1 - \epsilon_{\text{out}})\, h(O_2)\, q(c)\, u(\Theta)$$
 
-Active shutdown $z(t) \in [0, 1]$ obeys a **bistable latching ODE** with degradation $-\delta_z z$ (creating an unstable threshold $z^*$ separating $z=0$ from latched $z_{\text{high}}$), compared against a **non-latched switch** ($\beta = 0$):
+Active shutdown $z(t) \in [0, 1]$ obeys a **bistable latching ODE** with degradation $-\delta_z z$ (and optional Langevin burst noise $\sigma_z\, dW_t$ for stochastic stability analysis), compared against a **non-latched switch** ($\beta = 0$):
 
-$$\frac{dz}{dt} = k_z (1 - z) \left[ u_{\text{fault}}(t) + \beta \frac{z^{n_z}}{K_z^{n_z} + z^{n_z}} \right] - \delta_z z, \qquad \frac{dz_{\text{nl}}}{dt} = k_z (1 - z_{\text{nl}})\, u_{\text{fault}}(t) - \delta_z z_{\text{nl}}$$
+$$dz = \left(k_z (1 - z) \left[ u_{\text{fault}}(t) + \beta \frac{z^{n_z}}{K_z^{n_z} + z^{n_z}} \right] - \delta_z z\right) dt + \sigma_z\, dW_t, \qquad \frac{dz_{\text{nl}}}{dt} = k_z (1 - z_{\text{nl}})\, u_{\text{fault}}(t) - \delta_z z_{\text{nl}}$$
 
 where $u_{\text{fault}}(t) = \min(1, S(t) + (1 - M(t)))$. Intact cells obey a **cooperative Hill repression factor** $f_R(z) = \epsilon_R + (1 - \epsilon_R) K_R^{n_R} / (K_R^{n_R} + z^{n_R})$. Bacterial mutagenesis scales with **DNA replication** via $g(A, N_{\text{tot}}) = \mu_{\text{growth}}(A)(1 - N_{\text{tot}}/K_{\text{cap}})$ and per-division escape probability $\lambda_{\text{rep}}$:
 
@@ -186,7 +193,7 @@ $$\frac{dN_{\text{intact}}}{dt} = \big[g(A, N_{\text{tot}}) - \delta(A) - \gamma
 
 $$\frac{dN_{\text{esc}}}{dt} = \lambda_{\text{rep}}\max(0, g)\, N_{\text{intact}} + \big[g(A, N_{\text{tot}}) - \delta(A)\big] N_{\text{esc}}$$
 
-Keeping $\epsilon_{\text{out}}$ **outside** $f_R(z)$ for intact cells ensures basal leakage never drops below $k_{\text{rel}}\epsilon_{\text{out}}$:
+To verify that layered containment is not trivially invincible, we also extend this system to a **4-compartment dual-escape ODE** tracking $N_{\text{intact}}$, $N_{\text{esc},Z}$ (kill-switch escaped), $N_{\text{esc},A}$ (passive containment reverted/cross-fed at independent per-division rate $\lambda_A$), and $N_{\text{esc},ZA}$ (double-escape mutants arising sequentially). Keeping $\epsilon_{\text{out}}$ **outside** $f_R(z)$ ensures basal leakage never drops below $k_{\text{rel}}\epsilon_{\text{out}}$:
 
 $$r_{\text{intact}}(t) = k_{\text{rel}}\big[\epsilon_{\text{out}} + (1 - \epsilon_{\text{out}})\, h(O_2)\, q(c)\, u(\Theta)\, f_R(z(t))\big], \qquad r_{\text{esc}}(t) = k_{\text{rel}}\, G(O_2, c, \Theta)$$
 
@@ -200,12 +207,11 @@ $$R_{\text{total}}(t) = N_{\text{intact}}(t)\, r_{\text{intact}}(t) + N_{\text{e
 | :--- | :--- | :--- | :--- |
 | Inflammatory or ischemic hypoxia | $H = 1$ outside tumor | $H$ measures oxygen tension, not malignant identity | Enforce spatially targeted $T$; pair with multi-biosensor AND gates [14] |
 | Non-target biofilm / abscess | $Q = 1$ in ectopic niche | Cell density does not encode anatomical location | Require $H \cdot Q \cdot T$ coincidence; assay off-target colonization |
-| External enable spillover / fever | $T = 1$ outside target | Spillover, hyperthermia, or Bxb1 memory [12] keeps $T=1$ | Set $K_T \ge 42^\circ\text{C}$ with steep $n_T$; prefer reversible repressors |
-| Silent fault & systemic $A_{\text{sys}}$ common-mode failure | $S=0, M=1, A_{\text{sys}}=1$ | Undetected adverse event fails to withdraw *both* $M_t$ and $A_{\text{sys}}(t)$ | Use **niche-restricted $A_{\text{niche}}(x)$** [14] ($A_{\text{ectopic}} = 0$ *a priori*) |
+| External enable spillover / fever | $T = 1$ outside target | Spillover, hyperthermia, or Bxb1 memory [12] keeps $T=1$ | Use `TcI42` ($K_T \ge 42^\circ\text{C}$) with steep $n_T$; manage CEM43 thermal dose |
+| Silent fault & systemic $A_{\text{sys}}$ common-mode failure | $S=0, M=1, A_{\text{sys}}=1$ | Undetected adverse event fails to withdraw *both* $M_t$ and $A_{\text{sys}}(t)$ | Pair with **niche-restricted $A_{\text{niche}}(x)$** [14] to suppress healthy normoxic organs/blood |
 | Biomass toxicity & acute lytic LPS shock | $R = 0$ yet high $N_{\text{tot}}$ or rapid lysis | Bacterial biomass and LPS debris drive sepsis [4, 5] even without payload | Use **non-lytic Cas9/TA arrest** [13, 25], *msbB* attenuation [5], or `iCAP` encapsulation [15] |
-| Kill-switch mutational escape | $Z = 1$, $N_{\text{esc}}$ survives | Mutants break active actuator ($\lambda_{\text{rep}} > 0$) under metabolic load | Chromosomal integration + dual CRISPR/TA [13, 25] + spatial $A_{\text{niche}}$ |
-| Auxotrophy cross-feeding / reversion | Intended $A = 0$, $\mu_{\text{growth}} > \delta$ | Host metabolites rescue classical auxotrophs | Assay serum/tissue homogenates; use synthetic AA [27] or multi-sensor essentiality [14] |
-| Finite kill lag & noise leakage | $\tau_{\text{kill}} > 0$, $G \ge \epsilon_{\text{out}}$ | Low-density $\gamma_Z z_{\text{high}}$ must exceed $\mu_{\text{growth}}-\delta$; bursts cross low $z^*$ | Verify time-to-$10^{-6}$ clearance at low density; tune $z^*$ above transcriptional noise |
+| Single & dual escape mutations | $Z = 1, A = 0$, yet $N_{ZA}$ grows | Mutants break active $Z$ ($\lambda_{\text{rep}}$) and revert/cross-feed $A$ ($\lambda_A$) | Chromosomal integration + dual CRISPR/TA [13, 25] + non-cross-feedable $A$ [27] |
+| Finite kill lag & stochastic burst latching | $\tau_{\text{kill}} > 0$, $\sigma_z > 0$ | Low-density $\gamma_Z z_{\text{high}}$ must exceed $\mu_{\text{growth}}-\delta$; bursts cross low $z^*$ | Verify time-to-$10^{-6}$ clearance at low density; harden $z^*$ above burst noise |
 
 ---
 
@@ -215,11 +221,11 @@ $$R_{\text{total}}(t) = N_{\text{intact}}(t)\, r_{\text{intact}}(t) + N_{\text{e
 
 Twenty-eight canonical and recent studies (2000–2024) covering tumor-targeting bacterial chassis, multi-biosensor tropism, inducible encapsulation, genetic logic compilers, focused ultrasound, and biocontainment were synthesized and numbered strictly in order of first appearance [1–28].
 
-### 4.2 Discrete State-Table & CTL Model Checking
+### 4.2 Design-Time State-Table & CTL Specification Checking
 
-Exhaustive truth-table checks (`truth_table.csv`, `truth_table_full_128.csv`), two-part Verilog specification (`safety_interlock.v`: combinational Cello-compatible module + sequential RTL), and exact finite-state CTL temporal verification across all 44 reachable Kripke states (`ctl_verification.csv`) were executed in `simulation_v2.py`.
+Exhaustive truth-table checks (`truth_table.csv`, `truth_table_full_128.csv`), two-part Verilog specification (`safety_interlock.v`, Appendix A), and exact finite-state CTL temporal verification (5 `AG` safety invariants + 4 `EF` non-vacuity/liveness checks across all 44 reachable Kripke states; `ctl_verification.csv`) were executed in `simulation_v2.py`.
 
-### 4.3 Multi-Seed Matched-Trajectory ABM & Sensitivity Sweeps
+### 4.3 Multi-Seed Matched-Trajectory ABM, $T \cdot \bar{Z}$ Ablations & Sensitivity Sweeps
 
 The spatial benchmark (`simulation_v2.py`, Python $\ge 3.9$; tested on Python 3.11.9 with NumPy, SciPy, and Matplotlib) evaluates $N_{\text{seeds}} = 30$ seeds on a $40 \times 40$ grid ($N_{\text{agents}} = 240$, $t \in [0, 99]$; $1\text{ step} = 0.5\text{ h}$, Table 6).
 
@@ -229,35 +235,35 @@ The spatial benchmark (`simulation_v2.py`, Python $\ge 3.9$; tested on Python 3.
 | :--- | :--- | :--- |
 | ABM Domain | Grid, agents, steps (0-indexed), seeds, scale | $40 \times 40$, $N=240$, $t \in [0,99]$, $N_{\text{seeds}}=30$, $1\text{ step}=0.5\text{ h}$ |
 | Microenvironment | Tumor / inflammatory centers & radii | $(25,20),\, r=10$ / $(11,29),\, r=4$ (edge gap $2.6$ units) |
-| Imperfect FUS ($T$) | Focal spot center & radius; active window | $(20.5,23),\, r=13.5$ (overlaps inflammatory pocket); $t \in [35, 84]$ |
+| Modeled FUS ($T$) | Focal spot center & radius; active window | $(20.5,23),\, r=13.5$ (overlaps inflammatory pocket); $t \in [35, 84]$ |
 | Oxygen field | Normoxic baseline; Gaussians; noise | $0.90$; $0.85\,(\sigma=6.2)$ / $0.80\,(\sigma=2.9)$; $\sigma_{\text{raw}}=0.09$, blur $\sigma=1.2$ |
 | Quorum ($Q$) | Hard neighbor cutoff / diffusing field check | $\ge 6$ **live** neighbors in $r=3.0$ / 2D deposit $0.16$, blur $\sigma=1.4$, decay $0.72$, thresh $0.18$ |
 | Seeding & motion | Tumor/inflam/bg; drift; diff. (hypoxic/normoxic) | $45\% / 15\% / 40\%$; $1.65$; $0.45 / 1.05$ |
 | Target & noise | Target window; fault; flips ($P_H, P_Q$); $\tau$ | $[38, 59]$ (3-step lead-in mismatch); $t=60$; $0.08, 0.05$; $3$ steps |
 | Sensitivity Sweeps | FUS–inflam distance; lead-in; noise ($15$ seeds) | $d \in \{10.3, 11.2, 13.9, 17.6\}$; lead $\in \{0,3,6,10\}$; $P_{H,Q} \in \{0.00, 0.03, 0.08, 0.15\}$ |
 | ODE Layer 1 | $(\epsilon, K, n)$ for $H / Q / T$; $\epsilon_{\text{out}}$ | $(0.02, 0.25, 3.0)$ / $(0.02, 0.50, 3.5)$ / $(0.01, 5.0^\circ\text{C}, 12.0)$; $\epsilon_{\text{out}}=10^{-3}$ |
-| ODE Repression & Latch | $(\epsilon_R, K_R, n_R)$; $k_z, \beta, K_z, n_z, \delta_z, \tau_{\text{kill}}$ | $(0.005, 0.25, 3.0)$; $1.2\text{ h}^{-1}, 1.6, 0.30, 4.0, 0.25\text{ h}^{-1}, 1.5\text{ h}$ |
-| ODE Pulses & Population | Super / sub-thresh; $K_{\text{cap}}, N_0, k_{\text{rel}}, \lambda_{\text{rep}}$ | $u=1.0$ $[20,25]\text{ h}$ / $0.40$ $[20,20.12]\text{ h}$; $10^8, 10^6, 1.0\text{ u/(cell}\cdot\text{h)}, 10^{-4}\text{ div}^{-1}$ (accelerated) |
+| ODE Repression & Latch | $(\epsilon_R, K_R, n_R)$; $k_z, \beta, K_z, n_z, \delta_z, \tau_{\text{kill}}$ | $(0.005, 0.25, 3.0)$; $1.2\text{ h}^{-1}, 1.6, 0.30$ (or $0.50$ hardened), $4.0, 0.25\text{ h}^{-1}, 1.5\text{ h}$ |
+| Stochastic & Dual-Escape | Burst noise $\sigma_z$ ($200$ trials); $\lambda_{\text{rep}}$; $\lambda_A$ | $\sigma_z = 0.030\text{ h}^{-1/2}$, $dt=0.05\text{ h}$; $10^{-4}\text{ div}^{-1}$ (accelerated); $\lambda_A \in \{10^{-6}, 10^{-4}\}$ |
 | Fig 4C & 4D Switch | $t < 20\text{ h}$ ($A=1$); $t \ge 20\text{ h}$ continuous sweep | $(0.35, 0.05)$ pre-fault; $\mu_{\text{net}} \ge 0: (0.05+\mu_{\text{net}}, 0.05)$, $\mu_{\text{net}} < 0: (0.05, 0.05-\mu_{\text{net}})$ |
 
-**Policies, Kill-Lag Semantics, & Live-Only Quorum:** One master realization per seed is evaluated across eight policies (Table 7). $P_{\text{det}}(S)$ is a **one-shot Bernoulli draw per agent at $t \ge 60$**; for $\tau_{\text{kill}} > 0$, the non-ideal ABM models a **kill-only / lumped clearance-lag actuator** (per-step death probability $1 - 2^{-1/\tau_{\text{kill}}}$ with unrepressed release while alive). After any death, **quorum $Q_{i,t}$ is recomputed using only live neighbors**.
+**Ten Evaluated Policies, $T \cdot \bar{Z}$ Ablation, & Live-Only Quorum:** One master realization per seed is evaluated across ten policies (Table 7), explicitly including **`T only`** and **`T · Z̄` (FUS + shutdown without $H$ or $Q$)** to test whether $H$ and $Q$ contribute meaningful specificity once FUS and shutdown exist. $P_{\text{det}}(S)$ is a **one-shot Bernoulli draw per agent at $t \ge 60$**; for $\tau_{\text{kill}} > 0$, the non-ideal ABM models a **kill-only / lumped clearance-lag actuator** (per-step death probability $1 - 2^{-1/\tau_{\text{kill}}}$ with unrepressed release while alive). After any death, **quorum $Q_{i,t}$ is recomputed using only live neighbors**.
 
 **Multi-Regime Sensitivity Sweeps:** Across 15 seeds per point, we sweep: (A) inflammatory pocket distance from FUS center ($10.3$–$17.6$ units, all cleanly outside the tumor), (B) lead-in mismatch ($0$–$10$ steps), (C) symmetric sensor flip rates ($0.00$–$0.15$), and (D) hard neighbor-count $Q$ versus a **diffusing 2D autoinducer concentration field $c(x,y,t)$** (`sensitivity_summary.csv`, analyzed in Section 5.2).
 
-### 4.4 Continuous-Time ODE Integration
+### 4.4 Continuous-Time, Stochastic & Branching-Process Solvers
 
-ODEs were solved over $[0, 120]\text{ h}$ via SciPy's Radau solver (`rtol=1e-8`, `atol=1e-10`, `max_step=0.2`; `0.05` for the sub-threshold pulse). Equilibria of $dz/dt = 0$ at $u_{\text{fault}} = 0$ were solved via `brentq`. The Section 5.3 containment trajectories compare three regimes: (1) fault detected ($S=1$), $A=1$; (2) fault detected ($S=1$), systemic $A_{\text{sys}}: 1 \to 0$ at $t=20\text{ h}$; and (3) **silent fault ($S=0, M=1$)** in an ectopic niche ($A_{\text{niche}} = 0$ from $t=0$, seeded at $10^5$ cells). Upper-bound $R_{\text{total}}(t)$ uses sustained tumor-core inputs ($O_2=0.10, c=1.0, \Theta=5.0^\circ\text{C}=K_T$, representing a conservative mild-hyperthermia $42^\circ\text{C}$ operating point rather than plateau heating at $43^\circ\text{C}$; $G=0.4380$) and is plotted on a twin right y-axis scaled by $G$. Baseline $\lambda_{\text{rep}} = 10^{-4}\text{ div}^{-1}$ is an **accelerated worst-case stress test** (vs. $10^{-7}$–$10^{-9}$ for redundant CRISPR/TA kill switches [13, 24, 25]).
+Deterministic ODEs were solved over $[0, 120]\text{ h}$ via SciPy's Radau solver (`rtol=1e-8`, `atol=1e-10`, `max_step=0.2`; `0.05` for the sub-threshold pulse). Stochastic false-latching on $z(t)$ at $u_{\text{fault}} = 0$ was simulated via 200 Euler–Maruyama trajectories ($dt=0.05\text{ h}$, $\sigma_z = 0.030\text{ h}^{-1/2}$) comparing baseline $z^* = 0.1062$ ($K_z=0.30$) vs. hardened $z^* = 0.2214$ ($K_z=0.50$). On the Fig 4D phase grid ($\lambda_{\text{rep}} \in [10^{-8}, 10^{-2}]\text{ div}^{-1}$), we overlaid exact **finite-time linear birth–death branching-process extinction probabilities** $P_{\text{ext}}(120\text{ h}) = p_1(100\text{ h})^{N_{\text{esc}}(20\text{ h})}$. Upper-bound $R_{\text{total}}(t)$ uses sustained tumor-core inputs ($O_2=0.10, c=1.0, \Theta=5.0^\circ\text{C}=K_T$, representing a conservative mild-hyperthermia $42^\circ\text{C}$ operating point rather than plateau heating at $43^\circ\text{C}$; $G=0.4380$) and $k_{\text{rel}}=1.0\text{ u/(cell}\cdot\text{h)}$ on a twin right y-axis scaled by $G$. Baseline $\lambda_{\text{rep}} = 10^{-4}\text{ div}^{-1}$ is an **accelerated worst-case stress test** (vs. $10^{-7}$–$10^{-9}$ for redundant CRISPR/TA kill switches [13, 24, 25]).
 
 ---
 
 ## 5. Results
 
-### 5.1 Matched-trajectory layering with FUS spillover into an ectopic inflammatory pocket
+### 5.1 Matched-trajectory layering, $T \cdot \bar{Z}$ ablation, and the efficacy–safety Pareto plane
 
-Ground-truth positive counts (`TP + FN` $= 3068.6$ mean agent-steps) were conserved across all eight policies within each seed (Table 7; Figure 2). $H$-only gating exhibits $\text{FDR} = 83.76 \pm 0.54\%$ and $6899.4 \pm 152.0$ post-fault releases. Adding $Q$ trims normoxic noise ($\text{FPR} = 53.29 \pm 1.54\%$). Adding $T$ ($H \cdot Q \cdot T$) lowers $\text{FPR}$ to $25.01 \pm 0.75\%$ but leaves $3922.6 \pm 103.5$ post-fault releases. **Autonomous Fallback** eliminates ideal post-fault releases yet generates $3599.4$ mean FPs ($\text{FDR} = 61.80 \pm 1.23\%$)—nearly $3\times$ the FP burden of clinician-gated mode. Both **Full Interlock** and **Deadman Loss-of-$M$** reduce $\text{FDR}$ to $37.11 \pm 2.06\%$ and $\text{FPR}$ to $6.27 \pm 0.36\%$ ($1311.9$ FPs: $1036.7$ spatial spillover [$79.0\%$] + $275.2$ lead-in [$21.0\%$]), eliminating ideal post-fault release.
+Ground-truth positive counts (`TP + FN` $= 3067.6$ mean agent-steps) were conserved across all ten policies within each seed (Table 7; Figure 2). $H$-only and $H \cdot Q$ gating exhibit $\text{FDR} > 83\%$ and $>6380$ post-fault releases. Critically, the **`T · Z̄` ablation** (FUS + shutdown *without* $H$ or $Q$) achieves high efficacy ($\text{FNR} = 1.34 \pm 0.62\%$, recall $98.66\%$) and $\text{FDR} = 38.23 \pm 1.79\%$ ($\text{FPR} = 8.95 \pm 0.44\%$). Adding $H \cdot Q$ (**Full Interlock**) cuts off-target FPs by **$30.0\%$** (`1873.1 → 1311.9`, reducing $\text{FPR}$ to $6.27 \pm 0.36\%$), yet leaves $\text{FDR}$ nearly unchanged ($37.11 \pm 2.06\%$) while elevating $\text{FNR}$ to $27.51 \pm 2.10\%$ (Figure 2C). This exposes an important quantitative insight: when FUS spillover encompasses an *ectopic hypoxic/quorum pocket*, $H \cdot Q$ fails to filter that pocket and mainly suppresses the normoxic peritumoral annulus at a notable recall penalty—whereas against purely normoxic spillover, $H \cdot Q$ provides strong FP rejection.
 
 ![Multi-seed matched-trajectory computational benchmark](figure2_abm_benchmark.png)  
-**Figure 2. Multi-seed matched-trajectory agent-based benchmark (`simulation_v2.py`, $N = 30$ seeds, live-only $Q$).** (A) Synthetic oxygen landscape showing target tumor (solid white), FUS focal spot overlapping the inflammatory pocket (dotted blue), inflammatory pocket (dashed orange), and agents ($t=50$). (B) Mean release events per step with 95% CIs. (C) Error decomposition (FDR, FPR, FNR). (D) Stress test across one-shot $P_{\text{det}}(S)$ and kill-lag half-life $\tau_{\text{kill}}$.
+**Figure 2. Multi-seed matched-trajectory agent-based benchmark (`simulation_v2.py`, $N = 30$ seeds, live-only $Q$).** (A) Synthetic oxygen landscape showing target tumor (solid white), modeled FUS focal spot overlapping the inflammatory pocket (dotted blue), inflammatory pocket (dashed orange), and agents ($t=50$). (B) Mean release events per step with 95% CIs. (C) Efficacy ($1 - \text{FNR}$) vs. safety ($1 - \text{FDR}$) Pareto plane across all ablations including `T only` and `T·Z̄`. (D) Stress test across one-shot $P_{\text{det}}(S)$ and kill-lag half-life $\tau_{\text{kill}}$.
 
 **Table 7. Multi-seed matched-trajectory classification metrics ($N = 30$ seeds; $24{,}000$ agent-steps/policy/seed; mean $\pm$ SD; `abm_multiseed_metrics.csv`).**
 
@@ -265,6 +271,8 @@ Ground-truth positive counts (`TP + FN` $= 3068.6$ mean agent-steps) were conser
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | $H$ only | $2371.3$ | $12226.4$ ($4565.6 / 294.9$) | $83.76 \pm 0.54$ | $58.41 \pm 1.49$ | $22.69 \pm 2.20$ | $6899.4 \pm 152.0$ |
 | $H \cdot Q$ | $2223.8$ | $11153.2$ ($3956.9 / 275.2$) | $83.38 \pm 0.56$ | $53.29 \pm 1.54$ | $27.50 \pm 2.11$ | $6388.7 \pm 159.6$ |
+| $T$ only (FUS alone) | $3026.4$ | $6910.4$ ($2941.4 / 402.5$) | $69.54 \pm 0.92$ | $33.01 \pm 0.87$ | $1.34 \pm 0.62$ | $5037.3 \pm 113.4$ |
+| $T \cdot \bar{Z}$ (FUS + Shutdown ablation) | $3026.4$ | $1873.1$ ($1470.7 / 402.5$) | $38.23 \pm 1.79$ | $8.95 \pm 0.44$ | $1.34 \pm 0.62$ | $0.0 \pm 0.0$ |
 | $H \cdot Q \cdot T$ | $2223.6$ | $5234.5$ ($2143.6 / 275.2$) | $70.19 \pm 1.06$ | $25.01 \pm 0.75$ | $27.51 \pm 2.10$ | $3922.6 \pm 103.5$ |
 | Autonomous Fallback ($H\cdot Q\cdot(T+D)\cdot\bar{Z}$) | $2223.6$ | $3599.4$ ($1795.7 / 275.2$) | $61.80 \pm 1.23$ | $17.20 \pm 0.79$ | $27.51 \pm 2.10$ | $0.0 \pm 0.0$ |
 | Full Interlock ($P_{\text{det}}=1, \tau_{\text{kill}}=0$) | $2223.6$ | $1311.9$ ($1036.7 / 275.2$) | $37.11 \pm 2.06$ | $6.27 \pm 0.36$ | $27.51 \pm 2.10$ | $0.0 \pm 0.0$ |
@@ -272,44 +280,44 @@ Ground-truth positive counts (`TP + FN` $= 3068.6$ mean agent-steps) were conser
 | Debounced Full ($D, \tau=3$) | $1657.6$ | $979.3$ ($777.5 / 201.8$) | $37.14 \pm 2.28$ | $4.68 \pm 0.31$ | $45.95 \pm 2.16$ | $0.0 \pm 0.0$ |
 | Full (Non-Ideal: $P_{\text{det}}=0.85, \tau_{\text{kill}}=3$) | $2223.6$ | $2350.7$ ($1335.7 / 275.2$) | $51.37 \pm 2.14$ | $11.23 \pm 0.64$ | $27.51 \pm 2.10$ | $1038.8 \pm 102.6$ |
 
-*† Parenthetical values sum exactly to Mean FP only for the three ideal-shutdown rows (Full Interlock, Deadman, Debounced). For `H only` and `H · Q`, out-of-tumor FPs occur independent of FUS ($T$); for `Autonomous Fallback`, the missing `1528.5` FPs are pre-enable in-tumor releases on $t \in [0, 34]$; for `H · Q · T` and `Non-Ideal Full`, post-fault out-of-tumor releases count in both Out-of-tumor and Post-Fault while post-fault in-tumor FPs are omitted from the parentheses.*  
+*† Parenthetical values sum exactly to Mean FP only for `T · Z̄`, `Full Interlock`, `Deadman`, and `Debounced`. For `H only` and `H · Q`, out-of-tumor FPs occur independent of FUS ($T$); for `Autonomous Fallback`, the missing `1528.5` FPs are pre-enable in-tumor releases on $t \in [0, 34]$; for `T only`, `H · Q · T`, and `Non-Ideal Full`, post-fault out-of-tumor releases count in both Out-of-tumor and Post-Fault while post-fault in-tumor FPs are omitted from the parentheses.*  
 *‡ Matches ideal Full Interlock identically because systemic washout kinetics of $M_t$ are not modeled.*
 
 ### 5.2 Debounce latency cost, non-ideal stress tests, and multi-regime sensitivity sweeps
 
-Under steady ectopic hypoxia, debouncing ($D, \tau=3$) attenuates both TPs ($-25.5\%$) and FPs ($-25.4\%$), leaving FDR unchanged ($37.14\%$) while elevating FNR to $45.95 \pm 2.16\%$. In the stress test (Figure 2D), imperfect detection ($P_{\text{det}}=0.50$) and kill lag ($\tau_{\text{kill}}=8$ steps) combine to reach $2686.8 \pm 149.2$ post-fault releases.
+Under steady ectopic hypoxia, debouncing ($D, \tau=3$) attenuates both TPs ($-25.5\%$) and FPs ($-25.4\%$), leaving FDR unchanged ($37.14\%$) while elevating FNR to $45.95 \pm 2.16\%$ (dominated by `Full Ideal` on the Pareto plane, Figure 2C). In the stress test (Figure 2D), imperfect detection ($P_{\text{det}}=0.50$) and kill lag ($\tau_{\text{kill}}=8$ steps) combine to reach $2686.8 \pm 149.2$ post-fault releases.
 
-Crucially, the 15-seed sensitivity sweeps (`sensitivity_summary.csv`, Figure 3) confirm that qualitative architectural rankings hold across parameter regimes rather than being artifacts of one grid setup:
-- **FUS–inflammation separation (Figure 3A):** Moving the inflammatory pocket outside the FUS focal radius ($10.3 \to 17.6$ units) smoothly reduces Full Interlock FDR from $37.45\%$ to $11.10\%$, while $H$-only and $H \cdot Q$ remain flat above $83\%$.
-- **Lead-in mismatch (Figure 3B):** Extending FUS lead-in from $0$ to $10$ steps increases Full Interlock FDR linearly from $29.60\%$ to $56.32\%$.
-- **Sensor noise (Figure 3C):** Across $P_{H,Q} \in [0.00, 0.15]$, Full and Debounced FDR remain virtually identical ($\sim 37.3\%$), whereas Debounced FNR escalates sharply from $18.39\%$ to $69.06\%$ (vs. $16.7\% \to 39.4\%$ without debouncing).
-- **Hard-cutoff vs. diffusing autoinducer (Figure 3D):** Replacing the hard neighbor cutoff with a diffusing 2D autoinducer field $c(x,y,t)$ yields nearly identical Full Interlock FDR ($37.40\%$ vs. $37.43\%$) and FNR ($27.01\%$ vs. $27.18\%$).
+The 15-seed sensitivity sweeps (`sensitivity_summary.csv`, Figure 3) confirm qualitative robustness across regimes:
+- **FUS–inflammation separation (Figure 3A):** Moving the inflammatory pocket outside the FUS radius ($10.3 \to 17.6$ units) lowers Full Interlock FDR from $37.45\%$ to $11.10\%$, while $H$-only and $H \cdot Q$ remain above $83\%$.
+- **Lead-in mismatch (Figure 3B):** Extending lead-in from $0$ to $10$ steps increases Full Interlock FDR from $29.60\%$ to $56.32\%$.
+- **Sensor noise (Figure 3C):** Across $P_{H,Q} \in [0.00, 0.15]$, Full and Debounced FDR remain $\sim 37.3\%$, whereas Debounced FNR escalates from $18.39\%$ to $69.06\%$ (vs. $16.7\% \to 39.4\%$ without debouncing).
+- **Hard cutoff vs. diffusing autoinducer (Figure 3D):** Replacing the hard cutoff with a diffusing 2D autoinducer field $c(x,y,t)$ yields nearly identical Full Interlock FDR ($37.40\%$ vs. $37.43\%$) and FNR ($27.01\%$ vs. $27.18\%$).
 
 ![Multi-regime ABM sensitivity sweeps](figure3_sensitivity.png)  
 **Figure 3. Multi-regime ABM sensitivity sweeps & quorum model comparison (`simulation_v2.py`, $N = 15$ seeds).** (A) FDR vs. distance between FUS center and ectopic inflammatory pocket. (B) Full Interlock FDR and FPR vs. FUS lead-in mismatch duration. (C) Sensor noise rate vs. FNR latency penalty for memoryless vs. debounced ($\tau=3$) interlocks. (D) Hard neighbor-count cutoff vs. diffusing 2D autoinducer field $c(x,y,t)$.
 
-### 5.3 Continuous-time biophysical relaxation, silent-fault spatial containment, and phase margins
+### 5.3 Continuous-time relaxation, stochastic false latching, dual escape, and branching extinction
 
-Solving the Section 3.5 ODEs (`ode_summary.csv`, Figure 4) illustrates five quantitative constraints:
+Solving the Section 3.5 deterministic, stochastic, and branching-process models (`ode_summary.csv`, Figure 4) illustrates six quantitative constraints:
 
-1. **Bounded normoxia, additive leakage, and fever rejection:** At physiological normoxia ($O_2 = 0.90$), $h(0.90) = 0.0406$; with $\epsilon_{\text{out}} = 10^{-3}$ outside $f_R(z)$, $G_{\text{off}} = 1.008 \times 10^{-3}$ and latched intact off-target release never drops below $1.0002 \times 10^{-3}$. Steep thermal cooperativity ($n_T=12, K_T=5^\circ\text{C}$) limits clinical fever activation to $1.00\%$ ($39^\circ\text{C}$) and $1.22\%$ ($40^\circ\text{C}$) (Figure 4A).
-2. **Bistable threshold and noise sensitivity:** At $u_{\text{fault}} = 0$, $z^* = 0.1062$ and $z_{\text{high}} = 0.8834$ ($f_R(z_{\text{high}}) = 0.0270$; Figure 4B). Note that in low-copy bacterial circuits subject to stochastic transcriptional bursting, a threshold at $z^* \approx 10.6\%$ risks occasional noise-induced false latching; raising $z^*$ improves burst immunity at the expense of requiring stronger/longer fault pulses.
-3. **Low-density clearance vs. growth:** At $A=1$ ($\mu_{\text{growth}} - \delta = +0.30\text{ h}^{-1}$), $\tau_{\text{kill}} = 1.5\text{ h}$ yields a net low-density clearance half-life of $6.40\text{ h}$, whereas $\tau_{\text{kill}} = 4.0\text{ h}$ fails to overcome growth ($+0.147\text{ h}^{-1}$ net expansion).
-4. **Resolving systemic common-mode failure (Figure 4C):** Under detected fault ($S=1$) with $A=1$, escape mutants reach $8.57 \times 10^7$ cells and $R_{\text{total}} = 3.75 \times 10^7$ units/h; withdrawing systemic $A_{\text{sys}}$ ($1 \to 0$ at $20\text{ h}$) clears $N_{\text{esc}} < 1$ cell by $72.2\text{ h}$. Crucially, under a **completely silent fault ($S=0, M=1, z=0$)** where systemic $M_t$ and $A_{\text{sys}}$ both fail to withdraw, **niche-restricted containment ($A_{\text{niche}} = 0$)** clears an ectopic $10^5$-cell population below $1$ cell by **$57.4\text{ h}$** without clinician intervention.
-5. **Finite-horizon clearance margin in Figure 4D:** Although $\mu_{\text{net}} = 0$ marks the asymptotic growth boundary, at $t = 120\text{ h}$ Figure 4D exhibits a **finite-horizon clearance margin** below $\mu_{\text{net}} = 0$: at $\lambda_{\text{rep}} = 10^{-2}\text{ div}^{-1}$, pre-fault mutants keep $N_{\text{esc}}(120\text{ h}) > 1$ cell down to $\mu_{\text{net}} \approx -0.14\text{ h}^{-1}$ because $100\text{ h}$ of weak negative net growth does not exhaust the pre-fault mutant pool. Deterministic fractional-cell regrowth ($<1$ cell) is primarily a caveat at realistic ultra-low escape rates ($\lambda_{\text{rep}} \lesssim 10^{-8}\text{ div}^{-1}$) rather than in the accelerated sweep shown here.
+1. **Bounded normoxia, additive leakage, and fever rejection:** At physiological normoxia ($O_2 = 0.90$), $h(0.90) = 0.0406$; with $\epsilon_{\text{out}} = 10^{-3}$ outside $f_R(z)$, $G_{\text{off}} = 1.008 \times 10^{-3}$ and latched intact off-target release stays $\ge 1.0002 \times 10^{-3}$. Steep thermal cooperativity ($n_T=12, K_T=5^\circ\text{C}$) limits clinical fever activation to $1.00\%$ ($39^\circ\text{C}$) and $1.22\%$ ($40^\circ\text{C}$) (Figure 4A).
+2. **Stochastic false-latching stability tradeoff (Figure 4B):** At $u_{\text{fault}} = 0$, baseline $z^* = 0.1062$ ($K_z = 0.30$) exhibits high vulnerability to transcriptional bursting ($\sigma_z = 0.030\text{ h}^{-1/2}$): **86.5%** of stochastic trajectories trip permanently (`P_FL = 0.865`). Raising the threshold to $z^* = 0.2214$ ($K_z = 0.50$) slashes false latching to **1.0%** (`P_FL = 0.010`), quantifying the burst-immunity vs. fault-sensitivity design tradeoff.
+3. **Low-density clearance vs. growth:** At $A=1$ ($\mu_{\text{growth}} - \delta = +0.30\text{ h}^{-1}$), $\tau_{\text{kill}} = 1.5\text{ h}$ gives a net low-density clearance half-life of $6.40\text{ h}$, whereas $\tau_{\text{kill}} = 4.0\text{ h}$ fails to overcome growth ($+0.147\text{ h}^{-1}$).
+4. **Silent-fault niche containment vs. dual-escape limits (Figure 4C):** Under a **completely silent fault ($S=0, M=1, z=0$)** where both $M_t$ and $A_{\text{sys}}$ fail to withdraw, spatial $A_{\text{niche}} = 0$ clears an ectopic $10^5$-cell population below $1$ cell by **$57.4\text{ h}$**. However, our **4-compartment dual-escape ODE** confirms that layering is not invincible: even when $Z$ latches and $A_{\text{niche}} = 0$ after $t = 20\text{ h}$, an independent per-division $A$-reversion/cross-feeding rate $\lambda_A \ge 10^{-6}\text{ div}^{-1}$ allows double-escape mutants $N_{ZA}$ generated during pre-fault tumor growth ($t < 20\text{ h}$) to expand to $8.57 \times 10^7$ cells by $120\text{ h}$.
+5. **Finite-horizon margin & branching-process extinction (Figure 4D):** At $t = 120\text{ h}$, pre-fault mutants keep $N_{\text{esc}}(120\text{ h}) > 1$ cell down to $\mu_{\text{net}} \approx -0.14\text{ h}^{-1}$ at $\lambda_{\text{rep}} = 10^{-2}\text{ div}^{-1}$. Overlaying exact finite-time branching-process extinction contours (`P_ext = 0.50` and `0.95`) resolves the deterministic fractional-cell artifact: at ultra-low escape rates ($\lambda_{\text{rep}} = 10^{-8}\text{ div}^{-1}$, $\mu_{\text{net}} = +0.05\text{ h}^{-1}$), stochastic lineage extinction occurs with probability `P_ext = 0.075` ($7.5\%$).
 
-![Continuous-time biophysical relaxation, bistable latching, and containment modes](figure4_ode_dynamics.png)  
-**Figure 4. Continuous-time biophysical relaxation, bistable $dz/dt$ latching, and containment modes (`simulation_v2.py`).** (A) Leaky Hill transfer curves with steep fever-rejecting thermal switch ($n_T=12, K_T=5^\circ\text{C}$) and additive floor ($\epsilon_{\text{out}}=10^{-3}$). (B) Bistable latch ($z^*=0.11, z_{\text{high}}=0.88$), sub-threshold decay, cooperative Hill repression ($f_R=0.027$), and non-latched comparison ($\beta=0$). (C) Systemic withdrawal ($A_{\text{sys}}: 1 \to 0$) vs. **silent-fault spatial niche containment** ($S=0, A_{\text{niche}}=0$, cleared $<1$ cell by $57\text{ h}$), plus upper-bound $R_{\text{total}}(t)$ (right axis). (D) Finite-horizon escape phase diagram ($t=120\text{ h}$) showing the negative-$\mu_{\text{net}}$ clearance margin at high $\lambda_{\text{rep}}$.
+![Continuous-time biophysical relaxation, stochastic latching, dual escape, and branching extinction](figure4_ode_dynamics.png)  
+**Figure 4. Continuous-time relaxation, stochastic false-latching, dual escape, and branching extinction (`simulation_v2.py`).** (A) Leaky Hill transfer curves with steep fever-rejecting thermal switch ($n_T=12, K_T=5^\circ\text{C}$) and additive floor ($\epsilon_{\text{out}}=10^{-3}$). (B) Bistable latch ($z^*=0.11, z_{\text{high}}=0.88$), cooperative Hill repression ($f_R=0.027$), non-latched comparison ($\beta=0$), and a stochastic burst-noise false-latching trajectory (`P_FL = 86.5%` at $z^*=0.11$ vs. `1.0%` at hardened $z^*=0.22$). (C) Systemic withdrawal ($A_{\text{sys}}: 1 \to 0$), silent-fault spatial containment ($S=0, A_{\text{niche}}=0$), and **dual-escape $N_{ZA}$ outgrowth ($\lambda_A=10^{-4}$)** alongside upper-bound $R_{\text{total}}(t)$ (right axis). (D) Finite-horizon escape phase diagram ($t=120\text{ h}$) overlaid with exact branching-process extinction contours (`P_ext = 0.50` and `0.95`).
 
 ---
 
 ## 6. Discussion and Conclusion
 
-Combining multi-biosensor essential-gene logic [14] and inducible surface encapsulation [15] with a three-layer shutdown-dominant control contract addresses the two major clinical failure modes of microbial oncology: unintended payload release and systemic biomass/endotoxin toxicity [4, 5]. Our *E. coli* Nissle 1917 blueprint (Table 3) demonstrates that all eight logical roles can be mapped onto chromosomally integrated, orthogonal parts (~14.7 kb total footprint) using non-lytic CRISPR cleavage [13] to prevent acute LPS shock.
+Combining multi-biosensor essential-gene logic [14] and inducible surface encapsulation [15] with a three-layer shutdown-dominant control contract addresses both unintended payload release and systemic biomass/endotoxin toxicity [4, 5]. Our *E. coli* Nissle 1917 blueprint (Table 3) outlines how all eight logical roles can be mapped onto chromosomally integrated, orthogonal parts (~17.2 kb total footprint) using non-lytic CRISPR cleavage [13] to limit acute LPS shock, `TcI42` ($\sim 42^\circ\text{C}$) thermal gating [12] to reject fevers, and distinct `P_HIP1`/`P_pepT` promoters to avoid homologous recombination.
 
-Five limitations bound this computational methodology: (1) targeted 28-reference mechanistic synthesis; (2) dimensionless 2D spatial abstraction without vascular pharmacokinetics or host immunity; (3) illustrative uncalibrated Hill, latch, and accelerated escape parameters ($\lambda_{\text{rep}} = 10^{-4}\text{ div}^{-1}$); (4) deterministic ODEs omitting demographic stochasticity at $<1$ cell and decoupled from non-dividing ABM agents; and (5) no wet-lab or *in vivo* validation.
+Five limitations bound this computational methodology: (1) targeted 28-reference mechanistic synthesis; (2) dimensionless 2D spatial abstraction without vascular pharmacokinetics or host immunity; (3) illustrative uncalibrated Hill, noise, and accelerated escape parameters ($\lambda_{\text{rep}} = 10^{-4}\text{ div}^{-1}$); (4) decoupled ABM/ODE layers; and (5) no wet-lab or *in vivo* validation.
 
-Organizing bacterial therapy primitives into a shutdown-dominant interlock—backed by combinational Cello-compatible plus sequential RTL Verilog (`safety_interlock.v`), CTL temporal-property checking, multi-regime ABM sensitivity sweeps, and refined ODEs—exposes design thresholds ($\epsilon_{\text{out}}$ dominance, fever-rejecting $n_T$, low-density $\gamma_Z z_{\text{high}} > \mu - \delta$, finite-horizon clearance margins, and silent-fault common-mode failure) prior to DNA synthesis. Safe clinical translation will require coupling this verifiable specification contract with empirical measurement of promoter leakage, burst thresholds, kill kinetics, and niche containment stability.
+Organizing bacterial therapy primitives into a shutdown-dominant interlock—backed by combinational Cello-compatible plus sequential RTL Verilog (`safety_interlock.v`), design-time CTL safety and liveness checking, $T \cdot \bar{Z}$ ablations, stochastic false-latching analysis, branching-process extinction bounds, and dual-escape ODEs—exposes critical engineering tradeoffs prior to DNA synthesis. Safe clinical translation will require coupling this specification contract with empirical measurement of promoter leakage, burst thresholds, CEM43 thermal dosing, kill kinetics, and niche containment stability.
 
 ---
 
@@ -323,6 +331,60 @@ Organizing bacterial therapy primitives into a shutdown-dominant interlock—bac
 - **Competing interests:** The author declares no competing interests.
 - **Author contributions (CRediT):** Swastik Srivastava: Conceptualization, Methodology, Formal analysis, Software, Verification, Visualization, Writing – Original Draft, Writing – Review & Editing.
 - **Acknowledgements and AI-use disclosure:** The author thanks the Department of Electrical Engineering at Dayalbagh Educational Institute, Agra, for supporting independent interdisciplinary study. Large language model assistance was used during manuscript preparation for structural editing, code prototyping, and language refinement; the author independently verified all mathematical derivations, biological parts, references, code outputs, and scientific claims.
+
+---
+
+## Appendix A. Two-Part Verilog Specification (`safety_interlock.v`)
+
+```verilog
+module safety_interlock_comb #(
+    parameter AUTONOMOUS_MODE = 0, // 0 = clinician-gated, 1 = relaxed OR-bypass
+    parameter USE_DEBOUNCE    = 0  // 0 = no persistence timer, 1 = conjunctive D_in
+)(
+    input  wire H, Q, T, D_in, S, M, A, Z_state,
+    output wire Z_trig, R, R_eff
+);
+    wire Z_now, auth_gate;
+    assign Z_trig    = S | (~M);
+    assign Z_now     = Z_state | Z_trig;
+    assign auth_gate = (AUTONOMOUS_MODE == 1) ? (T | D_in) :
+                       ((USE_DEBOUNCE == 1)   ? (T & D_in) : T);
+    assign R     = H & Q & auth_gate & (~Z_now);
+    assign R_eff = R & A;
+endmodule
+
+module safety_interlock_rtl #(
+    parameter AUTONOMOUS_MODE = 0,
+    parameter USE_DEBOUNCE    = 0,
+    parameter TAU_DWELL       = 3
+)(
+    input  wire clk, rst_n, H, Q, T, S, M, A,
+    output reg  Z,
+    output wire R, R_eff
+);
+    reg  [3:0] dwell;
+    wire       fault_now  = S | (~M);
+    wire       Z_next     = Z | fault_now; // gates R directly: zero 1-cycle post-fault leak
+    wire       hq         = H & Q;
+    wire [3:0] dwell_next = (hq & (~Z_next)) ? ((dwell < TAU_DWELL) ? (dwell + 4'd1) : TAU_DWELL) : 4'd0;
+    wire       D_int      = (dwell_next >= TAU_DWELL);
+
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            Z     <= fault_now;
+            dwell <= (hq & (~fault_now)) ? 4'd1 : 4'd0;
+        end else begin
+            Z     <= Z_next;
+            dwell <= dwell_next;
+        end
+    end
+
+    wire auth_gate = (AUTONOMOUS_MODE == 1) ? (T | D_int) :
+                     ((USE_DEBOUNCE == 1)   ? (T & D_int) : T);
+    assign R     = hq & auth_gate & (~Z_next);
+    assign R_eff = R & A;
+endmodule
+```
 
 ---
 
