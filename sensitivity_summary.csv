@@ -1,0 +1,14 @@
+Sweep,Param,Full_FDR_Mean,H_FDR_Mean
+FUS_Inflam_Dist,10.3,37.45,83.91
+FUS_Inflam_Dist,11.2,37.40,83.86
+FUS_Inflam_Dist,13.9,19.27,83.69
+FUS_Inflam_Dist,17.6,11.10,83.50
+LeadIn_Steps,0,29.60,-
+LeadIn_Steps,3,37.40,-
+LeadIn_Steps,6,45.43,-
+LeadIn_Steps,10,56.32,-
+Sensor_Noise,0.00,37.32,Deb_FNR=18.39
+Sensor_Noise,0.03,37.39,Deb_FNR=32.50
+Sensor_Noise,0.08,37.38,Deb_FNR=50.55
+Sensor_Noise,0.15,37.25,Deb_FNR=69.06
+Diffusing_Q_vs_Hard_Q,Full_Interlock,Hard=37.40 / Diff=37.43,FNR Hard=27.01 / Diff=27.18

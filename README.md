@@ -1,0 +1,57 @@
+# Safety-Interlocked Genetic Circuits for Tumor-Targeting Bacterial Therapy
+
+**Author:** Swastik Srivastava (ORCID: [0009-0005-8832-0280](https://orcid.org/0009-0005-8832-0280))  
+**Affiliation:** Department of Electrical Engineering, Dayalbagh Educational Institute, Agra, India  
+**Contact:** srivastavaswastik90@gmail.com  
+**Target Venue:** *IEEE Transactions on NanoBioscience* (Research Article)  
+**Validation Scope:** Conceptual architecture, discrete state-table and CTL temporal-property checking, and biophysical simulation; no wet-lab, animal, or clinical validation has been performed.
+
+---
+
+## Overview
+
+This repository accompanies the manuscript *"A Formal Logic-Gate and Biophysical Specification Framework for Safety-Interlocked Genetic Circuits in Tumor-Targeting Bacterial Therapy"*. It provides:
+
+1. **Three-Layer Safety-Interlock Architecture (`make_framework_figure_v2.py` / `figure1_architecture.png`):**
+   - **Layer 1 (Targeting & Authorization):** Local hypoxia ($H_{i,t}$), local quorum density ($Q_{i,t}$), external clinician ultrasound enable ($T(x_{i,t}, t)$), and optional persistence debounce ($D_{i,t}$).
+   - **Layer 2 (Active Latched Safety Supervision):** Active fault ($S_{i,t}$) and permissive survival cue ($M_t$) latched via $Z_{i,0} = S_{i,0} + \bar{M}_0$ and $Z_{i,t} = Z_{i,t-1} + S_{i,t} + \bar{M}_t$.
+   - **Layer 3 (Non-Lytic Shutdown & Orthogonal Passive Containment):** Non-lytic kill-switch actuation ($\gamma_Z = \ln 2 / \tau_{\text{kill}}$) paired with permissive-high passive containment ($A_{\text{sys}}(t)$ vs. niche-restricted $A_{\text{niche}}(x)$).
+2. **Two-Part Verilog Specification (`safety_interlock.v`):**
+   - `safety_interlock_comb`: strictly combinational Cello-compatible module (`assign` gates only).
+   - `safety_interlock_rtl`: behavioral sequential RTL module capturing the synchronous latch and dwell counter.
+3. **Verification, ABM Benchmark, Sensitivity Sweeps & ODE Solver (`simulation_v2.py`):**
+   - **Part A:** Exhaustive 16-state and 128-state Boolean tables + exact 44-state finite-state CTL model checker (`5/5` temporal properties verified).
+   - **Part B:** 30-seed matched-trajectory 2D agent-based benchmark across 8 policies with live-only quorum recomputation (`abm_multiseed_metrics.csv`, `stress_test_summary.csv`, `figure2_abm_benchmark.png`).
+   - **Part C:** Multi-regime 15-seed ABM sensitivity sweeps including a diffusing 2D autoinducer field (`sensitivity_summary.csv`, `figure3_sensitivity.png`).
+   - **Part D:** Continuous-time leaky Hill + bistable $dz/dt$ + cooperative repression $f_R(z)$ + replication-linked escape ODEs, comparing systemic withdrawal vs. silent-fault spatial niche containment (`ode_summary.csv`, `figure4_ode_dynamics.png`).
+
+---
+
+## Quick Start
+
+```bash
+pip install -r requirements.txt
+python make_framework_figure_v2.py
+python simulation_v2.py
+python build_docx.py
+```
+
+---
+
+## Repository Contents
+
+| File | Description |
+| :--- | :--- |
+| `manuscript_revised.md` | Full manuscript source (Markdown + LaTeX equations) |
+| `manuscript_final.docx` | Formatted Word manuscript (`0` conversion artifacts, 4 embedded 300 DPI figures, 7 tables) |
+| `safety_interlock.v` | Combinational Cello-compatible Verilog + behavioral sequential RTL |
+| `simulation_v2.py` | CTL verifier, 30-seed ABM benchmark, sensitivity sweeps, and ODE solver |
+| `make_framework_figure_v2.py` | Generates `figure1_architecture.{png,svg}` |
+| `build_docx.py` | Converts `manuscript_revised.md` into formatted `.docx` |
+| `truth_table.csv`, `truth_table_full_128.csv`, `ctl_verification.csv` | Discrete state-table and CTL verification outputs |
+| `abm_multiseed_metrics.csv`, `stress_test_summary.csv`, `sensitivity_summary.csv`, `ode_summary.csv` | Quantitative simulation outputs |
+| `figure1_architecture.*` – `figure4_ode_dynamics.*` | Publication figures (300 DPI PNG + vector SVG) |
+
+## License
+
+Released under the [MIT License](LICENSE).

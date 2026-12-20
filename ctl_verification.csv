@@ -1,0 +1,7 @@
+Property,Result,Status
+Reachable_Kripke_States_tau3,44,VERIFIED
+AG((R_base | R_deb | R_auto) -> !Z),Holds on all reachable states,PASS
+AG(Z -> AX(Z)),Holds on all transitions,PASS
+AG((S | !M) -> Z),Holds on all reachable states,PASS
+AG(R_deb -> (D & H & Q & T & !Z)),Holds on all reachable states,PASS
+AG(Z -> (dwell=0 & D=0)),Latch clears debounce filter,PASS

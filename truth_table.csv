@@ -1,0 +1,17 @@
+H_t,Q_t,T_t,S_t,M_t,Z_prev,A_t,R_t,Z_t,R_eff_t,Interpretation
+0,0,0,0,1,0,1,0,0,0,Quiescent; no targeting cues
+0,0,0,1,1,0,1,0,1,0,Fault shutdown latched
+0,0,1,0,1,0,1,0,0,0,External enable alone insufficient
+0,0,1,1,1,0,1,0,1,0,Fault dominates enable
+0,1,0,0,1,0,1,0,0,0,Density alone insufficient (biofilm/abscess safeguard)
+0,1,0,1,1,0,1,0,1,0,Fault dominates density
+0,1,1,0,1,0,1,0,0,0,Hypoxia missing; release blocked
+0,1,1,1,1,0,1,0,1,0,Fault dominates Q·T
+1,0,0,0,1,0,1,0,0,0,Hypoxia alone insufficient (inflammation safeguard)
+1,0,0,1,1,0,1,0,1,0,Fault dominates hypoxia
+1,0,1,0,1,0,1,0,0,0,Quorum density missing; release blocked
+1,0,1,1,1,0,1,0,1,0,Fault dominates H·T
+1,1,0,0,1,0,1,0,0,0,External enable missing (R=1 only in relaxed autonomous mode with D=1)
+1,1,0,1,1,0,1,0,1,0,Fault dominates H·Q
+1,1,1,0,1,0,1,1,0,1,Release permitted (sole permissive baseline state)
+1,1,1,1,1,0,1,0,1,0,Fault overrides full targeting coincidence

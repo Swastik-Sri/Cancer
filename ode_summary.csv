@@ -1,0 +1,19 @@
+Metric,Value
+h_normoxic_O2_0.90,0.0406
+u_fever_39C_nT12_KT5,0.0100
+u_fever_40C_nT12_KT5,0.0122
+OffTarget_Floor_eps_out_outside_fR,1.0081e-03
+Intact_OffTarget_Latched_r,1.0002e-03
+TumorCore_Gate_Activity_G,0.4380
+Bistable_z_star,0.1062
+Bistable_z_high,0.8834
+Hill_Repression_at_z_high_fR,0.0270
+Net_Clearance_HalfLife_A1_tau1.5h,6.40 h
+Net_Growth_ActiveZ_A1_tau4.0h,+0.147 h^-1 (escapes!)
+Latched_z_superthresh_t120,0.883439
+Latched_z_subthresh_t120,0.000000
+A1_N_esc_t120,8.571e+07
+A1_R_total_t120,3.754e+07
+A_switch_N_esc_t120,<1 (extinct)
+A_switch_time_below_1_cell_h,72.2
+SilentFault_Ectopic_Aniche0_time_below_1_cell_h,57.4

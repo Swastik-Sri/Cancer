@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this specification, Verilog model, or simulation suite, please cite it as below."
+title: "A Formal Logic-Gate and Biophysical Specification Framework for Safety-Interlocked Genetic Circuits in Tumor-Targeting Bacterial Therapy"
+authors:
+  - family-names: "Srivastava"
+    given-names: "Swastik"
+    orcid: "https://orcid.org/0009-0005-8832-0280"
+    affiliation: "Department of Electrical Engineering, Dayalbagh Educational Institute, Agra, India"
+    email: "srivastavaswastik90@gmail.com"
+repository-code: "https://github.com/Swastik-Sri/Cancer"
+license: "MIT"
+keywords:
+  - synthetic biology
+  - bacterial cancer therapy
+  - genetic logic gates
+  - biocontainment
+  - safety interlock
+  - CTL model checking
