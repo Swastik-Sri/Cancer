@@ -89,8 +89,8 @@ def make_figure1():
     draw_box(ax, 0.55, 3.38, 1.80, 0.56, r"$T(x_i,t)$ External Enable",
              "FUS / clinician gate", edgecolor="#1F618D", facecolor="#F4FAFF", title_size=7.9)
 
-    # H · Q AND gate
-    draw_box(ax, 2.85, 4.46, 1.15, 0.72, "AND", r"$H_{i,t}\cdot Q_{i,t}$",
+    # H ∧ Q AND gate
+    draw_box(ax, 2.85, 4.46, 1.15, 0.72, "AND", r"$H_{i,t} \wedge Q_{i,t}$",
              facecolor="#D6EAF8", edgecolor="#1F4E79")
 
     # Optional Persistence Debounce Filter (C1-FFL)
@@ -100,14 +100,14 @@ def make_figure1():
 
     # Relaxed Autonomous OR-bypass annotation box
     draw_box(ax, 4.40, 3.40, 1.45, 0.56, "Relaxed Mode",
-             r"OR: $(T + D)$ only",
+             r"OR: $(T \vee D)$ only",
              facecolor="#FEF9E7", edgecolor="#B7950B", ls=":", lw=1.2,
              title_size=7.6, sub_size=6.8, title_color="#7D6608", sub_color="#7D6608")
 
     # Master Release AND Gate
     draw_box(ax, 6.25, 3.92, 1.40, 1.15, "Release\nAND Gate",
-             r"$R_{i,t} = H\cdot Q\cdot T\cdot \bar{Z}$",
-             facecolor="#D4E6F1", edgecolor="#154360", lw=1.6, title_size=9.2, sub_size=7.0)
+             r"$R = H \wedge Q \wedge T \wedge \neg Z$",
+             facecolor="#D4E6F1", edgecolor="#154360", lw=1.6, title_size=9.2, sub_size=6.8)
 
     # Layer 1 arrows
     draw_arrow(ax, 2.35, 5.23, 2.85, 4.95, "#1F4E79")
@@ -135,18 +135,18 @@ def make_figure1():
              "Survival-high (safe = 1)", edgecolor="#B03A2E")
 
     # NOT gate for M
-    draw_box(ax, 2.95, 0.78, 0.85, 0.53, "NOT", r"$\bar{M}_t$",
+    draw_box(ax, 2.95, 0.78, 0.85, 0.53, "NOT", r"$\neg M_t$",
              facecolor="#FADBD8", edgecolor="#922B21")
 
     # OR gate
-    draw_box(ax, 4.20, 1.15, 1.10, 0.76, "OR", r"$S + \bar{M}$",
+    draw_box(ax, 4.20, 1.15, 1.10, 0.76, "OR", r"$S \vee \neg M$",
              facecolor="#F5B7B1", edgecolor="#922B21")
 
     # Latch Z
     draw_box(ax, 5.75, 1.05, 1.90, 0.96, r"Latched Shutdown $Z_{i,t}$",
-             r"$Z_{i,t} = Z_{i,t-1} + S_{i,t} + \bar{M}_t$" + "\n" + r"($Z_{i,0}=S_{i,0}+\bar{M}_0$)",
+             r"$Z_{i,t} = Z_{i,t-1} \vee S_{i,t} \vee \neg M_t$" + "\n" + r"($Z_{i,0}=S_{i,0}\vee\neg M_0$)",
              facecolor="#F1948A", edgecolor="#78281F", lw=1.6,
-             title_size=8.6, sub_size=6.9, title_color="#4A1713", sub_color="#4A1713")
+             title_size=8.6, sub_size=6.7, title_color="#4A1713", sub_color="#4A1713")
 
     # Layer 2 arrows
     draw_arrow(ax, 2.50, 1.97, 4.20, 1.68, "#922B21")
@@ -160,7 +160,7 @@ def make_figure1():
 
     # Shutdown dominance inverter arrow up to Layer 1 Release AND
     draw_arrow(ax, 6.95, 2.01, 6.95, 3.92, "#922B21", lw=1.9,
-               label=r"$\bar{Z}_{i,t}$ (override)", lx=6.95, ly=3.05,
+               label=r"$\neg Z_{i,t}$ (override)", lx=6.95, ly=3.05,
                label_color="#922B21", lsize=7.5)
 
     # Layer 3 contents
@@ -190,13 +190,13 @@ def make_figure1():
 
     # Vertical interaction arrow inside Layer 3: A constrains sustained biomass/output
     draw_arrow(ax, 9.575, 3.58, 9.575, 4.02, "#145A32", lw=1.4, ls="--",
-               label="viability gate", lx=9.575, ly=3.80, label_color="#145A32", lsize=6.5)
+               label="Sustain = R ∧ A", lx=9.575, ly=3.80, label_color="#145A32", lsize=6.4)
 
     # Bottom invariant banner
     ax.text(5.60, 0.16,
-            r"Strict Invariants:   (1) Mutual Exclusion: $R_{i,t}\cdot Z_{i,t} = 0$     |     "
+            r"Invariants:   (1) Mutual Exclusion: $R_{i,t} \wedge Z_{i,t} = 0$     |     "
             r"(2) Monotonic Latching: $Z_{i,t-1}=1 \Rightarrow Z_{i,t}=1,\; R_{i,t}=0$     |     "
-            r"(3) Strict Clearance: $\mu_{\mathrm{growth}}(A{=}0) - \delta(0) < 0$",
+            r"(3) Clearance: $\mu_{\mathrm{growth}}(0) - \delta(0) < 0$",
             ha="center", va="center", fontsize=8.0, color="#1C2833", fontweight="bold",
             bbox=dict(boxstyle="round,pad=0.25", fc="#F2F4F4", ec="#ABB2B9", lw=0.9))
 

@@ -1,7 +1,7 @@
 Metric,Value
 h_normoxic_O2_0.90,0.0406
-u_fever_39C_nT12_KT5,0.0100
-u_fever_40C_nT12_KT5,0.0122
+u_fever_39C_nT8_KT5,0.0106
+u_fever_40C_nT8_KT5,0.0264
 OffTarget_Floor_eps_out_outside_fR,1.0081e-03
 Intact_OffTarget_Latched_r,1.0002e-03
 TumorCore_Gate_Activity_G,0.4380

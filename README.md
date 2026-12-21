@@ -14,16 +14,16 @@ This repository accompanies the manuscript *"A Formal Logic-Gate and Biophysical
 
 1. **Three-Layer Safety-Interlock Architecture (`make_framework_figure_v2.py` / `figure1_architecture.png`):**
    - **Layer 1 (Targeting & Authorization):** Local hypoxia ($H_{i,t}$), local quorum density ($Q_{i,t}$), external clinician ultrasound enable ($T(x_{i,t}, t)$), and optional persistence debounce ($D_{i,t}$).
-   - **Layer 2 (Active Latched Safety Supervision):** Active fault ($S_{i,t}$) and permissive survival cue ($M_t$) latched via $Z_{i,0} = S_{i,0} + \bar{M}_0$ and $Z_{i,t} = Z_{i,t-1} + S_{i,t} + \bar{M}_t$.
-   - **Layer 3 (Non-Lytic Shutdown & Orthogonal Passive Containment):** Non-lytic kill-switch actuation ($\gamma_Z = \ln 2 / \tau_{\text{kill}}$) paired with permissive-high passive containment ($A_{\text{sys}}(t)$ vs. niche-restricted $A_{\text{niche}}(x)$).
+   - **Layer 2 (Active Latched Safety Supervision):** Active fault ($S_{i,t}$) and permissive survival cue ($M_t$) latched via $Z_{i,0} = S_{i,0} \vee \neg M_0$ and $Z_{i,t} = Z_{i,t-1} \vee S_{i,t} \vee \neg M_t$.
+   - **Layer 3 (Non-Lytic Shutdown & Orthogonal Passive Containment):** Non-lytic kill-switch actuation ($\gamma_Z = \ln 2 / \tau_{\text{kill}}$) paired with permissive-high passive containment ($A_{\text{sys}}(t)$ vs. niche-restricted $A_{\text{niche}}(x)$), defining colonization-sustained release $\text{Sustain}_{i,t} = R_{i,t} \wedge A_{i,t}$.
 2. **Two-Part Verilog Specification (`safety_interlock.v`):**
    - `safety_interlock_comb`: strictly combinational Cello-compatible module (`assign` gates only).
    - `safety_interlock_rtl`: behavioral sequential RTL module capturing the synchronous latch (`~Z_next` gating `R` with zero 1-cycle leak) and dwell counter.
 3. **Verification, ABM Benchmark, Sensitivity Sweeps & ODE/Stochastic Solver (`simulation_v2.py`):**
    - **Part A:** Exhaustive 16-state and 128-state Boolean tables + exact 44-state finite-state CTL specification checker (`5` `AG` safety invariants + `4` `EF` non-vacuous liveness checks PASS).
-   - **Part B:** 30-seed matched-trajectory 2D agent-based benchmark across 10 policies (including `T only` and `T·Z̄` ablations on the efficacy–safety Pareto plane) with live-only quorum recomputation (`abm_multiseed_metrics.csv`, `stress_test_summary.csv`, `figure2_abm_benchmark.png`).
-   - **Part C:** Multi-regime 15-seed ABM sensitivity sweeps including a diffusing 2D autoinducer field (`sensitivity_summary.csv`, `figure3_sensitivity.png`).
-   - **Part D:** Continuous-time leaky Hill + stochastic Langevin false-latching on $dz/dt$ + cooperative repression $f_R(z)$ + dual-escape 4-compartment ODE + branching-process extinction contours (`ode_summary.csv`, `figure4_ode_dynamics.png`).
+   - **Part B:** 30-seed matched-trajectory 2D agent-based benchmark across 12 policies (including `Chien-style`, `Deadman-only`, `T only`, `T ∧ ¬Z` ablations, and `Core PK Lag`) with live-only quorum recomputation (`abm_multiseed_metrics.csv`, `stress_test_summary.csv`, `figure2_abm_benchmark.png`).
+   - **Part C:** 15-seed one-factor sweeps, calibrated diffusing 2D autoinducer check, and 48-run Joint Monte Carlo (`Spearman ρ`) global sensitivity analysis (`sensitivity_summary.csv`, `figure3_sensitivity.png`).
+   - **Part D:** Continuous-time leaky Hill ($n_T = 8.0$) + stochastic Langevin false-latching on $dz/dt$ + cooperative repression $f_R(z)$ + dual-escape 4-compartment ODE + branching-process extinction contours (`ode_summary.csv`, `figure4_ode_dynamics.png`).
 
 ---
 

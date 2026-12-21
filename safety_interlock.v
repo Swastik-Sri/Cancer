@@ -21,7 +21,7 @@ module safety_interlock_comb #(
     input  wire Z_state,  // latched state fed back from external bistable toggle/excision module
     output wire Z_trig,   // combinational shutdown trigger: S | ~M
     output wire R,        // shutdown-dominant transcriptional payload release
-    output wire R_eff     // steady-state sustainability abstraction (R & A)
+    output wire Sustain   // steady-state colonization-sustained release (R & A)
 );
 
     wire Z_now;
@@ -33,8 +33,8 @@ module safety_interlock_comb #(
                        ((USE_DEBOUNCE == 1)   ? (T & D_in) : T);
 
     // Strictly combinational mutual exclusion: R & Z_now == 0 identically
-    assign R     = H & Q & auth_gate & (~Z_now);
-    assign R_eff = R & A;
+    assign R       = H & Q & auth_gate & (~Z_now);
+    assign Sustain = R & A;
 
 endmodule
 
@@ -54,7 +54,7 @@ module safety_interlock_rtl #(
     input  wire A,
     output reg  Z,
     output wire R,
-    output wire R_eff
+    output wire Sustain
 );
 
     reg  [3:0] dwell;
@@ -77,7 +77,7 @@ module safety_interlock_rtl #(
     wire auth_gate = (AUTONOMOUS_MODE == 1) ? (T | D_int) :
                      ((USE_DEBOUNCE == 1)   ? (T & D_int) : T);
 
-    assign R     = hq & auth_gate & (~Z_next);
-    assign R_eff = R & A;
+    assign R       = hq & auth_gate & (~Z_next);
+    assign Sustain = R & A;
 
 endmodule

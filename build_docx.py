@@ -43,6 +43,9 @@ LATEX_SYMBOLS = [
     (r"\\sim", "~"),
     (r"\\implies", "⇒"),
     (r"\\Rightarrow", "⇒"),
+    (r"\\wedge", "∧"),
+    (r"\\vee", "∨"),
+    (r"\\neg", "¬"),
     (r"\\to", "→"),
     (r"\\in", "∈"),
     (r"\\le(?![a-zA-Z])", "≤"),
@@ -71,6 +74,7 @@ LATEX_SYMBOLS = [
     (r"\\tau", "τ"),
     (r"\\beta", "β"),
     (r"\\sigma", "σ"),
+    (r"\\rho", "ρ"),
     (r"\\Theta", "Θ"),
     (r"\\phi", "φ"),
     (r"\\bar\{M\}", "M\u0304"),
@@ -609,7 +613,9 @@ def convert_md_to_docx(md_path: str, docx_path: str):
 
 
 if __name__ == "__main__":
+    import os
+    here = os.path.dirname(os.path.abspath(__file__))
     convert_md_to_docx(
-        r"c:\Users\swast\Desktop\cancer\manuscript_revised.md",
-        r"c:\Users\swast\Desktop\cancer\manuscript_revised.docx",
+        os.path.join(here, "manuscript_revised.md"),
+        os.path.join(here, "manuscript_revised_v3.docx"),
     )

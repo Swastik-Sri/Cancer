@@ -230,17 +230,19 @@ def build_oxygen_field(rng, inflam_center=INFLAM_CENTER):
 
 def simulate_master_trajectory(seed, inflam_center=INFLAM_CENTER, fus_center=FUS_CENTER,
                                fus_radius=FUS_RADIUS, p_flip_h=P_FLIP_H, p_flip_q=P_FLIP_Q,
-                               target_start=THERAPY_TARGET_START, compute_diffusing_q=False):
+                               target_start=THERAPY_TARGET_START, compute_diffusing_q=False,
+                               n_agents=N_AGENTS, tumor_radius=TUMOR_RADIUS,
+                               quorum_min=QUORUM_MIN_NEIGHBORS, hyp_diff=0.45):
     rng = np.random.default_rng(1000 + seed)
     O2, grad_x, grad_y = build_oxygen_field(rng, inflam_center=inflam_center)
 
-    pos = np.empty((N_AGENTS, 2), dtype=float)
-    n_t = int(0.45 * N_AGENTS)
-    n_f = int(0.15 * N_AGENTS)
-    n_b = N_AGENTS - n_t - n_f
+    pos = np.empty((n_agents, 2), dtype=float)
+    n_t = int(0.45 * n_agents)
+    n_f = int(0.15 * n_agents)
+    n_b = n_agents - n_t - n_f
 
     ang_t = rng.uniform(0, 2 * np.pi, n_t)
-    rad_t = TUMOR_RADIUS * np.sqrt(rng.uniform(0, 0.85, n_t))
+    rad_t = tumor_radius * np.sqrt(rng.uniform(0, 0.85, n_t))
     pos[:n_t, 0] = TUMOR_CENTER[0] + rad_t * np.cos(ang_t)
     pos[:n_t, 1] = TUMOR_CENTER[1] + rad_t * np.sin(ang_t)
 
@@ -252,16 +254,18 @@ def simulate_master_trajectory(seed, inflam_center=INFLAM_CENTER, fus_center=FUS
     pos[n_t + n_f:, 0] = rng.uniform(1.0, GRID_SIZE - 2.0, n_b)
     pos[n_t + n_f:, 1] = rng.uniform(1.0, GRID_SIZE - 2.0, n_b)
 
-    pos_hist = np.zeros((N_STEPS, N_AGENTS, 2), dtype=float)
-    H_obs = np.zeros((N_STEPS, N_AGENTS), dtype=bool)
-    flip_Q = np.zeros((N_STEPS, N_AGENTS), dtype=bool)
-    Q_all_obs = np.zeros((N_STEPS, N_AGENTS), dtype=bool)
-    Q_diff_obs = np.zeros((N_STEPS, N_AGENTS), dtype=bool) if compute_diffusing_q else None
-    in_tumor = np.zeros((N_STEPS, N_AGENTS), dtype=bool)
-    T_gate = np.zeros((N_STEPS, N_AGENTS), dtype=bool)
+    pos_hist = np.zeros((N_STEPS, n_agents, 2), dtype=float)
+    O2_hist = np.zeros((N_STEPS, n_agents), dtype=float)
+    H_obs = np.zeros((N_STEPS, n_agents), dtype=bool)
+    flip_Q = np.zeros((N_STEPS, n_agents), dtype=bool)
+    Q_all_obs = np.zeros((N_STEPS, n_agents), dtype=bool)
+    Q_diff_obs = np.zeros((N_STEPS, n_agents), dtype=bool) if compute_diffusing_q else None
+    in_tumor = np.zeros((N_STEPS, n_agents), dtype=bool)
+    T_gate = np.zeros((N_STEPS, n_agents), dtype=bool)
 
-    fault_detect_roll = rng.uniform(0.0, 1.0, size=N_AGENTS)
-    kill_roll = rng.uniform(0.0, 1.0, size=(N_STEPS, N_AGENTS))
+    fault_detect_roll = rng.uniform(0.0, 1.0, size=n_agents)
+    kill_roll = rng.uniform(0.0, 1.0, size=(N_STEPS, n_agents))
+    pk_m_drop_roll = rng.uniform(0.0, 1.0, size=(N_STEPS, n_agents))
 
     # Optional diffusing 2D autoinducer concentration field c(x,y,t)
     c_field = np.zeros((GRID_SIZE, GRID_SIZE), dtype=float)
@@ -271,6 +275,7 @@ def simulate_master_trajectory(seed, inflam_center=INFLAM_CENTER, fus_center=FUS
         ix = np.clip(np.rint(pos[:, 0]).astype(int), 0, GRID_SIZE - 1)
         iy = np.clip(np.rint(pos[:, 1]).astype(int), 0, GRID_SIZE - 1)
         o2_val = O2[iy, ix]
+        O2_hist[t] = o2_val
         gx = grad_x[iy, ix]
         gy = grad_y[iy, ix]
         hypoxic = o2_val < HYPOXIA_THRESH
@@ -278,10 +283,10 @@ def simulate_master_trajectory(seed, inflam_center=INFLAM_CENTER, fus_center=FUS
         dx = pos[:, 0:1] - pos[:, 0:1].T
         dy = pos[:, 1:2] - pos[:, 1:2].T
         dist2 = dx * dx + dy * dy
-        q_true_all = ((dist2 <= QUORUM_RADIUS ** 2).sum(axis=1) - 1) >= QUORUM_MIN_NEIGHBORS
+        q_true_all = ((dist2 <= QUORUM_RADIUS ** 2).sum(axis=1) - 1) >= quorum_min
 
         dt2 = (pos[:, 0] - TUMOR_CENTER[0]) ** 2 + (pos[:, 1] - TUMOR_CENTER[1]) ** 2
-        inside = dt2 <= TUMOR_RADIUS ** 2
+        inside = dt2 <= tumor_radius ** 2
         in_tumor[t] = inside
 
         df2 = (pos[:, 0] - fus_center[0]) ** 2 + (pos[:, 1] - fus_center[1]) ** 2
@@ -289,23 +294,24 @@ def simulate_master_trajectory(seed, inflam_center=INFLAM_CENTER, fus_center=FUS
         if T_ENABLE_START <= t < T_ENABLE_END:
             T_gate[t] = in_fus
 
-        flip_h = rng.uniform(0.0, 1.0, size=N_AGENTS) < p_flip_h
-        fq = rng.uniform(0.0, 1.0, size=N_AGENTS) < p_flip_q
+        flip_h = rng.uniform(0.0, 1.0, size=n_agents) < p_flip_h
+        fq = rng.uniform(0.0, 1.0, size=n_agents) < p_flip_q
         flip_Q[t] = fq
         H_obs[t] = np.logical_xor(hypoxic, flip_h)
         Q_all_obs[t] = np.logical_xor(q_true_all, fq)
 
         if compute_diffusing_q:
             # Deposit autoinducer, diffuse (Gaussian blur), and decay each step
+            # Parameters calibrated to match the steady-state core density threshold (>=6 in r=3)
             dep = np.zeros((GRID_SIZE, GRID_SIZE), dtype=float)
             np.add.at(dep, (iy, ix), 0.16)
             c_field = 0.72 * gaussian_filter(c_field + dep, sigma=1.4)
             q_diff_true = c_field[iy, ix] >= 0.18
             Q_diff_obs[t] = np.logical_xor(q_diff_true, fq)
 
-        diff = np.where(hypoxic, 0.45, 1.05)
-        step_x = -1.65 * gx + diff * rng.normal(0.0, 0.55, size=N_AGENTS)
-        step_y = -1.65 * gy + diff * rng.normal(0.0, 0.55, size=N_AGENTS)
+        diff = np.where(hypoxic, hyp_diff, 1.05)
+        step_x = -1.65 * gx + diff * rng.normal(0.0, 0.55, size=n_agents)
+        step_y = -1.65 * gy + diff * rng.normal(0.0, 0.55, size=n_agents)
         pos[:, 0] = np.clip(pos[:, 0] + step_x, 0.0, GRID_SIZE - 1.0)
         pos[:, 1] = np.clip(pos[:, 1] + step_y, 0.0, GRID_SIZE - 1.0)
 
@@ -315,6 +321,7 @@ def simulate_master_trajectory(seed, inflam_center=INFLAM_CENTER, fus_center=FUS
 
     return {
         "O2": O2,
+        "O2_hist": O2_hist,
         "pos_hist": pos_hist,
         "H_obs": H_obs,
         "flip_Q": flip_Q,
@@ -325,35 +332,49 @@ def simulate_master_trajectory(seed, inflam_center=INFLAM_CENTER, fus_center=FUS
         "Y_star": Y_star,
         "fault_detect_roll": fault_detect_roll,
         "kill_roll": kill_roll,
+        "pk_m_drop_roll": pk_m_drop_roll,
         "target_start": target_start,
+        "n_agents": n_agents,
+        "quorum_min": quorum_min,
     }
 
 
-def compute_live_q_obs(pos_t, alive_mask, flip_q_t):
+def compute_live_q_obs(pos_t, alive_mask, flip_q_t, quorum_min=QUORUM_MIN_NEIGHBORS):
     dx = pos_t[:, 0:1] - pos_t[:, 0:1].T
     dy = pos_t[:, 1:2] - pos_t[:, 1:2].T
     in_rad = (dx * dx + dy * dy) <= (QUORUM_RADIUS ** 2)
     live_counts = in_rad[:, alive_mask].sum(axis=1) - alive_mask.astype(int)
-    q_true = live_counts >= QUORUM_MIN_NEIGHBORS
+    q_true = live_counts >= quorum_min
     return np.logical_xor(q_true, flip_q_t)
 
 
 def evaluate_policy(traj, policy_kind, p_det=1.0, tau_kill=0.0, use_debounce=False,
-                    autonomous=False, deadman_m=False, use_diffusing_q=False):
+                    autonomous=False, deadman_m=False, use_diffusing_q=False, pk_core_lag=False):
     H = traj["H_obs"]
     Q_all = traj["Q_diff_obs"] if (use_diffusing_q and traj["Q_diff_obs"] is not None) else traj["Q_all_obs"]
     T = traj["T_gate"]
     Y = traj["Y_star"]
+    O2_h = traj["O2_hist"]
+    n_ag = traj["n_agents"]
+    q_min = traj["quorum_min"]
 
-    R = np.zeros((N_STEPS, N_AGENTS), dtype=bool)
+    R = np.zeros((N_STEPS, n_ag), dtype=bool)
     if policy_kind == "H_only":
         R = H.copy()
+    elif policy_kind == "Chien_niche":
+        # Published comparator: hypoxia + niche-restricted auxotrophy (O2 < 0.35), no T or Z
+        A_niche = O2_h < 0.35
+        R = H & A_niche
+    elif policy_kind == "Deadman_only":
+        # Published comparator: un-gated except active survival cue M: 1->0 at t=60
+        for t in range(N_STEPS):
+            if t < FAULT_STEP:
+                R[t] = True
     elif policy_kind == "T_only":
         R = T.copy()
     elif policy_kind == "TZ":
-        # Ablation: FUS + active shutdown WITHOUT H or Q targeting
         detected = traj["fault_detect_roll"] < p_det
-        alive = np.ones(N_AGENTS, dtype=bool)
+        alive = np.ones(n_ag, dtype=bool)
         for t in range(N_STEPS):
             if t >= FAULT_STEP:
                 alive[detected] = False
@@ -363,13 +384,22 @@ def evaluate_policy(traj, policy_kind, p_det=1.0, tau_kill=0.0, use_debounce=Fal
     elif policy_kind == "HQT":
         R = H & Q_all & T
     elif policy_kind == "FULL":
-        detected = (traj["fault_detect_roll"] < p_det) if (not deadman_m) else np.ones(N_AGENTS, dtype=bool)
-        alive = np.ones(N_AGENTS, dtype=bool)
-        dwell = np.zeros(N_AGENTS, dtype=int)
+        detected = (traj["fault_detect_roll"] < p_det) if (not deadman_m) else np.ones(n_ag, dtype=bool)
+        alive = np.ones(n_ag, dtype=bool)
+        dwell = np.zeros(n_ag, dtype=int)
         p_kill_step = 1.0 if tau_kill <= 0.0 else (1.0 - math.exp(-math.log(2.0) / tau_kill))
 
         for t in range(N_STEPS):
-            if t >= FAULT_STEP:
+            if pk_core_lag:
+                # Poorly perfused deep hypoxic core (O2 < 0.15):
+                #   1) M drops out prematurely with p=0.04/step -> spurious Z tripping
+                #   2) S arrival is delayed by 4 steps (t_fault_core = 64 vs 60)
+                deep_core = O2_h[t] < 0.15
+                spurious_m_loss = deep_core & (traj["pk_m_drop_roll"][t] < 0.04)
+                alive[spurious_m_loss] = False
+                fault_arrived = np.where(deep_core, t >= (FAULT_STEP + 4), t >= FAULT_STEP)
+                alive[fault_arrived & detected] = False
+            elif t >= FAULT_STEP:
                 if tau_kill <= 0.0:
                     alive[detected] = False
                 else:
@@ -380,7 +410,7 @@ def evaluate_policy(traj, policy_kind, p_det=1.0, tau_kill=0.0, use_debounce=Fal
             if alive.all() or use_diffusing_q:
                 Q_t = Q_all[t]
             else:
-                Q_t = compute_live_q_obs(traj["pos_hist"][t], alive, traj["flip_Q"][t])
+                Q_t = compute_live_q_obs(traj["pos_hist"][t], alive, traj["flip_Q"][t], quorum_min=q_min)
 
             hq_t = H[t] & Q_t
             if use_debounce or autonomous:
@@ -399,7 +429,7 @@ def evaluate_policy(traj, policy_kind, p_det=1.0, tau_kill=0.0, use_debounce=Fal
     fp = int(np.sum(R & ~Y))
     tn = int(np.sum(~R & ~Y))
     fn = int(np.sum(~R & Y))
-    assert tp + fp + tn + fn == N_STEPS * N_AGENTS
+    assert tp + fp + tn + fn == N_STEPS * n_ag
 
     fp_mask = R & ~Y
     fp_spillover = int(np.sum(fp_mask & ~traj["in_tumor"]))
@@ -423,16 +453,18 @@ def evaluate_policy(traj, policy_kind, p_det=1.0, tau_kill=0.0, use_debounce=Fal
 
 def run_abm_benchmark():
     policy_specs = [
-        ("H only", "H_only", 1.0, 0.0, False, False, False),
-        ("H · Q", "HQ", 1.0, 0.0, False, False, False),
-        ("T only (FUS alone)", "T_only", 1.0, 0.0, False, False, False),
-        ("T · Z̄ (FUS + Shutdown ablation)", "TZ", 1.0, 0.0, False, False, False),
-        ("H · Q · T", "HQT", 1.0, 0.0, False, False, False),
-        ("Autonomous Fallback (H·Q·(T+D)·Z̄)", "FULL", 1.0, 0.0, False, True, False),
-        ("Full Interlock (P_det=1, tau_kill=0)", "FULL", 1.0, 0.0, False, False, False),
-        ("Deadman Loss-of-M (M:1→0 at t=60)", "FULL", 1.0, 0.0, False, False, True),
-        ("Debounced Full (D, tau=3)", "FULL", 1.0, 0.0, True, False, False),
-        ("Full (Non-Ideal: P_det=0.85, tau_kill=3)", "FULL", 0.85, 3.0, False, False, False),
+        ("H only", "H_only", 1.0, 0.0, False, False, False, False),
+        ("Chien-style (H ∧ A_niche)", "Chien_niche", 1.0, 0.0, False, False, False, False),
+        ("Deadman-only (M:1→0 at t=60)", "Deadman_only", 1.0, 0.0, False, False, False, False),
+        ("H ∧ Q", "HQ", 1.0, 0.0, False, False, False, False),
+        ("T only (FUS alone)", "T_only", 1.0, 0.0, False, False, False, False),
+        ("T ∧ ¬Z (FUS + Shutdown ablation)", "TZ", 1.0, 0.0, False, False, False, False),
+        ("H ∧ Q ∧ T", "HQT", 1.0, 0.0, False, False, False, False),
+        ("Autonomous Fallback (H∧Q∧(T∨D)∧¬Z)", "FULL", 1.0, 0.0, False, True, False, False),
+        ("Full Interlock (P_det=1, tau_kill=0)", "FULL", 1.0, 0.0, False, False, False, False),
+        ("Debounced Full (D, tau=3)", "FULL", 1.0, 0.0, True, False, False, False),
+        ("Full (Non-Ideal: P_det=0.85, tau_kill=3)", "FULL", 0.85, 3.0, False, False, False, False),
+        ("Full (Poorly Perfused Core PK Lag)", "FULL", 1.0, 0.0, False, False, False, True),
     ]
 
     results = {label: [] for label, *_ in policy_specs}
@@ -446,9 +478,9 @@ def run_abm_benchmark():
         if s == 0:
             traj0 = traj
         gt_counts = set()
-        for label, kind, pd, tk, deb, auto, dm in policy_specs:
+        for label, kind, pd, tk, deb, auto, dm, pkl in policy_specs:
             res = evaluate_policy(traj, kind, p_det=pd, tau_kill=tk,
-                                  use_debounce=deb, autonomous=auto, deadman_m=dm)
+                                  use_debounce=deb, autonomous=auto, deadman_m=dm, pk_core_lag=pkl)
             results[label].append(res)
             gt_counts.add(res["tp_plus_fn"])
         assert len(gt_counts) == 1
@@ -529,12 +561,14 @@ def run_abm_benchmark():
     axB.axvspan(T_ENABLE_START, T_ENABLE_END - 1, color="#D6EAF8", alpha=0.6, label=r"$T$ window (35–84)")
     axB.axvline(FAULT_STEP, color="#C0392B", ls="--", lw=1.5, label=r"Fault ($t=60$)")
     curve_styles = [
-        ("H only", "#7F8C8D", "-", 1.5, "H only"),
-        ("H · Q", "#E67E22", "-", 1.6, "H·Q"),
-        ("Autonomous Fallback (H·Q·(T+D)·Z̄)", "#B7950B", "-.", 1.6, "Autonomous"),
-        ("H · Q · T", "#2980B9", "-", 1.7, "H·Q·T"),
+        ("H only", "#7F8C8D", "-", 1.4, "H only"),
+        ("Chien-style (H ∧ A_niche)", "#16A085", "-.", 1.5, r"Chien ($H\wedge A_{\mathrm{niche}}$)"),
+        ("H ∧ Q", "#E67E22", "-", 1.5, r"$H\wedge Q$"),
+        ("Autonomous Fallback (H∧Q∧(T∨D)∧¬Z)", "#B7950B", "-.", 1.5, "Autonomous"),
+        ("H ∧ Q ∧ T", "#2980B9", "-", 1.6, r"$H\wedge Q\wedge T$"),
         ("Full Interlock (P_det=1, tau_kill=0)", "#1E8449", "-", 2.0, "Full (Ideal)"),
-        ("Debounced Full (D, tau=3)", "#6C3483", "--", 1.7, r"Debounced ($\tau=3$)"),
+        ("Full (Poorly Perfused Core PK Lag)", "#2C3E50", "--", 1.5, "Full (Core PK Lag)"),
+        ("Debounced Full (D, tau=3)", "#6C3483", "--", 1.6, r"Debounced ($\tau=3$)"),
         ("Full (Non-Ideal: P_det=0.85, tau_kill=3)", "#C0392B", ":", 1.9, "Full (Non-Ideal)"),
     ]
     for label, col, ls, lw, short in curve_styles:
@@ -553,13 +587,16 @@ def run_abm_benchmark():
     axC = axes[1, 0]
     # Safety (1 - FDR = Precision) vs. Efficacy (1 - FNR = Recall) Pareto plane across ablations
     pareto_specs = [
-        ("H only", "H only", "#7F8C8D", "o", (8, -10)),
-        ("H · Q", "H·Q", "#E67E22", "s", (-36, -3)),
+        ("H only", "H only", "#7F8C8D", "o", (10, -10)),
+        ("Chien-style (H ∧ A_niche)", "Chien (H∧A)", "#16A085", "d", (-42, 12)),
+        ("Deadman-only (M:1→0 at t=60)", "Deadman only", "#7D3C98", "h", (-35, -14)),
+        ("H ∧ Q", "H∧Q", "#E67E22", "s", (-36, -3)),
         ("T only (FUS alone)", "T only", "#95A5A6", "v", (-32, 6)),
-        ("T · Z̄ (FUS + Shutdown ablation)", "T·Z̄ (no H,Q)", "#16A085", "P", (-40, -14)),
-        ("H · Q · T", "H·Q·T", "#2980B9", "D", (12, -3)),
-        ("Autonomous Fallback (H·Q·(T+D)·Z̄)", "Auto.", "#B7950B", "^", (12, -3)),
+        ("T ∧ ¬Z (FUS + Shutdown ablation)", "T∧¬Z (no H,Q)", "#117A65", "P", (-45, -14)),
+        ("H ∧ Q ∧ T", "H∧Q∧T", "#2980B9", "D", (12, -3)),
+        ("Autonomous Fallback (H∧Q∧(T∨D)∧¬Z)", "Auto.", "#B7950B", "^", (12, -3)),
         ("Full Interlock (P_det=1, tau_kill=0)", "Full (Ideal)", "#1E8449", "*", (-26, 9)),
+        ("Full (Poorly Perfused Core PK Lag)", "Core PK Lag", "#2C3E50", "<", (-60, -10)),
         ("Debounced Full (D, tau=3)", "Debounced", "#6C3483", "X", (-26, -15)),
         ("Full (Non-Ideal: P_det=0.85, tau_kill=3)", "Full (Non-Ideal)", "#C0392B", "p", (10, 4)),
     ]
@@ -567,22 +604,21 @@ def run_abm_benchmark():
         prec = np.array([(1.0 - r["fdr"]) * 100.0 for r in results[label]])
         rec = np.array([(1.0 - r["fnr"]) * 100.0 for r in results[label]])
         axC.errorbar(rec.mean(), prec.mean(), xerr=rec.std(ddof=1), yerr=prec.std(ddof=1),
-                     fmt=mk, color=col, markersize=7.5 if mk != "*" else 10.5, capsize=2.5, lw=1.4)
+                     fmt=mk, color=col, markersize=7.0 if mk != "*" else 10.5, capsize=2.2, lw=1.3)
         axC.annotate(short, (rec.mean(), prec.mean()), textcoords="offset points", xytext=(dx, dy),
-                     fontsize=7.3, fontweight="bold", color=col)
-    # Dashed frontier guide connecting Pareto-efficient points (T·Z̄ -> Full Ideal)
+                     fontsize=6.9, fontweight="bold", color=col)
     px = [np.mean([(1.0 - r["fnr"]) * 100 for r in results[l]]) for l in
-          ["T · Z̄ (FUS + Shutdown ablation)", "Full Interlock (P_det=1, tau_kill=0)"]]
+          ["T ∧ ¬Z (FUS + Shutdown ablation)", "Full Interlock (P_det=1, tau_kill=0)"]]
     py = [np.mean([(1.0 - r["fdr"]) * 100 for r in results[l]]) for l in
-          ["T · Z̄ (FUS + Shutdown ablation)", "Full Interlock (P_det=1, tau_kill=0)"]]
+          ["T ∧ ¬Z (FUS + Shutdown ablation)", "Full Interlock (P_det=1, tau_kill=0)"]]
     axC.plot(px, py, ls="--", lw=1.2, color="#1E8449", alpha=0.65, label="Ablation Pareto frontier")
-    axC.set_title("C. Efficacy–Safety Pareto Plane (with T·Z̄ Ablation)", fontweight="bold", fontsize=10.2)
+    axC.set_title("C. Efficacy–Safety Pareto Plane (with Comparators)", fontweight="bold", fontsize=10.0)
     axC.set_xlabel("Efficacy: Target Recall  1 − FNR (%)")
     axC.set_ylabel("Safety: Release Precision  1 − FDR (%)")
-    axC.set_xlim(42, 105)
-    axC.set_ylim(5, 78)
+    axC.set_xlim(40, 105)
+    axC.set_ylim(0, 78)
     axC.grid(alpha=0.25, ls=":")
-    axC.legend(loc="lower left", fontsize=7.5, framealpha=0.9)
+    axC.legend(loc="lower left", fontsize=7.3, framealpha=0.9)
 
     axD = axes[1, 1]
     mean_pf = stress_pf.mean(axis=2)
@@ -631,7 +667,7 @@ def run_ode_solver():
 
     eps_H, K_H, n_H = 0.02, 0.25, 3.0
     eps_Q, K_Q, n_Q = 0.02, 0.50, 3.5
-    eps_T, K_T, n_T = 0.01, 5.00, 12.0
+    eps_T, K_T, n_T = 0.01, 5.00, 8.0   # Calibrated steep TcI42 thermal switch (Piraner 2017 / Abedi 2022)
     eps_out = 1.0e-3
     k_rel = 1.0
     eps_R, K_R, n_R = 0.005, 0.25, 3.0
@@ -834,8 +870,8 @@ def run_ode_solver():
 
     ode_rows = [
         {"Metric": "h_normoxic_O2_0.90", "Value": f"{h_normox:.4f}"},
-        {"Metric": "u_fever_39C_nT12_KT5", "Value": f"{u_fever39:.4f}"},
-        {"Metric": "u_fever_40C_nT12_KT5", "Value": f"{u_fever40:.4f}"},
+        {"Metric": "u_fever_39C_nT8_KT5", "Value": f"{u_fever39:.4f}"},
+        {"Metric": "u_fever_40C_nT8_KT5", "Value": f"{u_fever40:.4f}"},
         {"Metric": "OffTarget_Floor_eps_out_outside_fR", "Value": f"{off_target_floor:.4e}"},
         {"Metric": "Intact_OffTarget_Latched_r", "Value": f"{r_intact_off_latched:.4e}"},
         {"Metric": "TumorCore_Gate_Activity_G", "Value": f"{tumor_gate:.4f}"},
@@ -870,7 +906,7 @@ def run_ode_solver():
     ratio = np.logspace(-1.5, 1.5, 300)
     axA.semilogx(ratio, hill_rep(ratio, 1.0, n_H, eps_H), lw=2.0, color="#1F618D", label=r"$h(O_2)$  ($n_H=3.0, \epsilon_H=0.02$)")
     axA.semilogx(ratio, hill_act(ratio, 1.0, n_Q, eps_Q), lw=2.0, color="#D35400", label=r"$q(c)$  ($n_Q=3.5, \epsilon_Q=0.02$)")
-    axA.semilogx(ratio, hill_act(ratio, 1.0, n_T, eps_T), lw=2.0, color="#1E8449", label=r"$u(\Theta)$  ($n_T=12, K_T=5^\circ\mathrm{C}$)")
+    axA.semilogx(ratio, hill_act(ratio, 1.0, n_T, eps_T), lw=2.0, color="#1E8449", label=r"$u(\Theta)$  ($n_T=8, K_T=5^\circ\mathrm{C}$)")
     axA.axvline(1.0, color="#7F8C8D", ls="--", lw=1.0, label="Threshold ($x/K = 1$)")
     axA.text(0.04, 0.08, rf"$\epsilon_{{\mathrm{{out}}}}=10^{{-3}}$; $u(40^\circ\mathrm{{C}})={u_fever40*100:.1f}\%$",
              fontsize=7.6, bbox=dict(boxstyle="round,pad=0.25", fc="#F4F6F7", ec="#ABB2B9"))
@@ -1037,6 +1073,41 @@ def run_sensitivity_sweeps():
         "H_FDR_Mean": f"FNR Hard={np.mean(hard_vals['FNR']):.2f} / Diff={np.mean(diff_vals['FNR']):.2f}",
     })
 
+    # Sweep E: 48-run Joint Monte Carlo / Latin-style sensitivity varying 6 parameters simultaneously
+    from scipy.stats import spearmanr
+    mc_rng = np.random.default_rng(777)
+    n_mc = 48
+    mc_kq = mc_rng.integers(4, 9, size=n_mc)              # K_Q in {4..8}
+    mc_n = mc_rng.integers(180, 321, size=n_mc)           # N_agents in [180, 320]
+    mc_diff = mc_rng.uniform(0.25, 0.70, size=n_mc)       # hypoxic diffusivity
+    mc_rtum = mc_rng.uniform(8.0, 12.0, size=n_mc)        # tumor radius
+    mc_rfus = mc_rng.uniform(11.0, 15.5, size=n_mc)       # FUS focal radius
+    mc_pn = mc_rng.uniform(0.02, 0.12, size=n_mc)         # sensor flip rate
+    mc_fdr, mc_fnr = np.zeros(n_mc), np.zeros(n_mc)
+    for k in range(n_mc):
+        tr_mc = simulate_master_trajectory(
+            k, fus_radius=float(mc_rfus[k]), p_flip_h=float(mc_pn[k]), p_flip_q=float(mc_pn[k]),
+            n_agents=int(mc_n[k]), tumor_radius=float(mc_rtum[k]),
+            quorum_min=int(mc_kq[k]), hyp_diff=float(mc_diff[k])
+        )
+        rmc = evaluate_policy(tr_mc, "FULL")
+        mc_fdr[k] = rmc["fdr"] * 100.0
+        mc_fnr[k] = rmc["fnr"] * 100.0
+
+    param_vecs = [
+        (r"FUS radius $r_{\mathrm{FUS}}$", mc_rfus),
+        (r"Tumor radius $r_{\mathrm{tumor}}$", mc_rtum),
+        (r"Quorum cutoff $K_Q$", mc_kq.astype(float)),
+        (r"Agent count $N_{\mathrm{agents}}$", mc_n.astype(float)),
+        (r"Hypoxic motility", mc_diff),
+        (r"Sensor noise $P_{H,Q}$", mc_pn),
+    ]
+    rho_fdr = [spearmanr(v, mc_fdr).statistic for _, v in param_vecs]
+    rho_fnr = [spearmanr(v, mc_fnr).statistic for _, v in param_vecs]
+    for (pname, _), rf, rn in zip(param_vecs, rho_fdr, rho_fnr):
+        sens_rows.append({"Sweep": "Joint_MC_Spearman", "Param": pname.replace("$", ""),
+                          "Full_FDR_Mean": f"rho_FDR={rf:+.3f}", "H_FDR_Mean": f"rho_FNR={rn:+.3f}"})
+
     with open("sensitivity_summary.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["Sweep", "Param", "Full_FDR_Mean", "H_FDR_Mean"])
         w.writeheader()
@@ -1080,24 +1151,20 @@ def run_sensitivity_sweeps():
     axC.legend(loc="upper left", fontsize=7.4, framealpha=0.9)
 
     axD = axes[1, 1]
-    metrics = ["FDR", "FPR", "FNR"]
-    xm = np.arange(len(metrics))
-    w = 0.34
-    hm = [np.mean(hard_vals[k]) for k in metrics]
-    hsd = [np.std(hard_vals[k], ddof=1) for k in metrics]
-    dm = [np.mean(diff_vals[k]) for k in metrics]
-    dsd = [np.std(diff_vals[k], ddof=1) for k in metrics]
-    axD.bar(xm - w / 2, hm, w, yerr=hsd, capsize=3, color="#2980B9", alpha=0.88, label="Hard neighbor cutoff (≥6 in r=3)")
-    axD.bar(xm + w / 2, dm, w, yerr=dsd, capsize=3, color="#16A085", alpha=0.88, label="Diffusing 2D autoinducer c(x,y,t)")
-    axD.set_title("D. Hard Quorum Cutoff vs. Diffusing Autoinducer", fontweight="bold", fontsize=10.3)
-    axD.set_xticks(xm)
-    axD.set_xticklabels(metrics)
-    axD.set_ylabel("Percentage (%)")
-    axD.set_ylim(0, 60)
-    axD.grid(axis="y", alpha=0.25, ls=":")
-    axD.legend(loc="upper right", fontsize=7.4, framealpha=0.9)
+    y_pos = np.arange(len(param_vecs))
+    h = 0.36
+    axD.barh(y_pos - h / 2, rho_fdr, h, color="#C0392B", alpha=0.88, label="FDR Spearman ρ")
+    axD.barh(y_pos + h / 2, rho_fnr, h, color="#1E8449", alpha=0.88, label="FNR Spearman ρ")
+    axD.axvline(0.0, color="#2C3E50", lw=1.0)
+    axD.set_yticks(y_pos)
+    axD.set_yticklabels([p for p, _ in param_vecs], fontsize=8.0)
+    axD.set_xlim(-1.0, 1.0)
+    axD.set_xlabel("Spearman rank correlation ρ (48-run joint MC)")
+    axD.set_title("D. Joint Multi-Parameter Monte Carlo Sensitivity", fontweight="bold", fontsize=10.0)
+    axD.grid(axis="x", alpha=0.25, ls=":")
+    axD.legend(loc="lower right", fontsize=7.4, framealpha=0.92)
 
-    fig.suptitle("Multi-Regime ABM Parameter Sensitivity & Quorum Model Comparison (N = 15 Seeds)",
+    fig.suptitle("Multi-Regime & Joint Monte Carlo ABM Sensitivity Analysis",
                  fontsize=12.6, fontweight="bold", y=0.995)
     plt.tight_layout(rect=[0, 0, 1, 0.975])
     fig.savefig("figure3_sensitivity.png", dpi=300, bbox_inches="tight", facecolor="white")
