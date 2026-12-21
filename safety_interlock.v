@@ -58,9 +58,10 @@ module safety_interlock_rtl #(
 );
 
     reg  [3:0] dwell;
-    wire       fault_now = S | (~M);
-    wire       Z_next    = Z | fault_now;
-    wire       hq        = H & Q;
+    wire       fault_now  = S | (~M);
+    // Combinational next-state (handles !rst_n safely; gates Mealy output R)
+    wire       Z_next     = (!rst_n) ? fault_now : (Z | fault_now);
+    wire       hq         = H & Q;
     wire [3:0] dwell_next = (hq & (~Z_next)) ? ((dwell < TAU_DWELL) ? (dwell + 4'd1) : TAU_DWELL) : 4'd0;
     wire       D_int     = (dwell_next >= TAU_DWELL);
 

@@ -20,6 +20,9 @@ A1_R_total_t120,3.754e+07
 A_switch_N_esc_t120,<1 (extinct)
 A_switch_time_below_1_cell_h,72.2
 SilentFault_Ectopic_Aniche0_time_below_1_cell_h,57.4
+DualEscape_ZA_lamA1e-6_t20,0.1960 (<1 sub-cell exp.)
+DualEscape_ZA_lamA1e-6_PoissonP,17.80%
 DualEscape_ZA_lamA1e-6_t120,8.571e+07
+DualEscape_ZA_lamA1e-4_t20,19.59 (>1 cell stress test)
 DualEscape_ZA_lamA1e-4_t120,8.571e+07
 Branching_Pext_lam1e-8_munet+0.05,0.075

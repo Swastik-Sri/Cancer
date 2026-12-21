@@ -841,6 +841,11 @@ def run_ode_solver():
     sol_dual_1e4 = solve_ivp(rhs_dual_escape, t_span, [0.0, N0, 0.0, 0.0, 0.0],
                              args=(lam_rep, 1.0e-4), t_eval=t_eval, method="Radau", max_step=0.2)
 
+    idx_t20 = int(np.argmin(np.abs(t_eval - 20.0)))
+    nza_1e6_t20 = float(sol_dual_1e6.y[4, idx_t20])
+    nza_1e4_t20 = float(sol_dual_1e4.y[4, idx_t20])
+    p_emerge_1e6 = 1.0 - math.exp(-nza_1e6_t20)
+
     # Unified pre-fault + continuous phase diagram + branching-process extinction P_ext(120h)
     lam_vals = np.logspace(-8, -2, 26)
     mu_net_vals = np.linspace(-0.30, 0.30, 25)
@@ -890,7 +895,10 @@ def run_ode_solver():
         {"Metric": "A_switch_N_esc_t120", "Value": "<1 (extinct)"},
         {"Metric": "A_switch_time_below_1_cell_h", "Value": f"{t_ext_A0:.1f}"},
         {"Metric": "SilentFault_Ectopic_Aniche0_time_below_1_cell_h", "Value": f"{t_ext_silent:.1f}"},
+        {"Metric": "DualEscape_ZA_lamA1e-6_t20", "Value": f"{nza_1e6_t20:.4f} (<1 sub-cell exp.)"},
+        {"Metric": "DualEscape_ZA_lamA1e-6_PoissonP", "Value": f"{p_emerge_1e6*100:.2f}%"},
         {"Metric": "DualEscape_ZA_lamA1e-6_t120", "Value": f"{sol_dual_1e6.y[4, -1]:.3e}"},
+        {"Metric": "DualEscape_ZA_lamA1e-4_t20", "Value": f"{nza_1e4_t20:.2f} (>1 cell stress test)"},
         {"Metric": "DualEscape_ZA_lamA1e-4_t120", "Value": f"{sol_dual_1e4.y[4, -1]:.3e}"},
         {"Metric": "Branching_Pext_lam1e-8_munet+0.05", "Value": f"{p_ext_grid[np.argmin(np.abs(mu_net_vals-0.05)), 0]:.3f}"},
     ]
