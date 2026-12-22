@@ -1,0 +1,7 @@
+Configuration,Intratumoral_Payload_Mean_SD,Ectopic_Leakage_Mean_SD,Specificity_Ratio,PreFault_FalseLatch_Pct,Final_Cell_Count_Mean_SD,Peak_LPS_Lytic_vs_NonLytic
+"No-Z (H·Q·T, A_sys=1)",40787.1 ± 2092.6,5456.4 ± 110.1,7.48,0.0%,17920.5 ± 222.1,0.0 vs 0.00
+Full (Baseline Kz=0.30),1362.3 ± 116.8,499.4 ± 89.7,2.73,3.4%,0.0 ± 0.0,50.8 vs 4.30
+Full (Hardened Kz=0.50),1577.8 ± 149.0,590.3 ± 76.5,2.67,0.0%,0.0 ± 0.0,54.5 vs 4.76
+Silent Fault (A_sys only),39591.6 ± 1791.2,5373.0 ± 124.4,7.37,0.0%,17765.0 ± 106.6,2.0 vs 0.06
+Silent Fault + A_niche(x),3955.6 ± 287.0,3115.7 ± 119.0,1.27,0.0%,476.8 ± 16.8,0.6 vs 0.01
+"Dual Escape (lamZ=2e-3,1e-3)",2033.5 ± 306.1,823.0 ± 375.4,2.47,0.0%,410.6 ± 280.5,54.8 vs 4.76

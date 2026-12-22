@@ -62,6 +62,7 @@ LATEX_SYMBOLS = [
     (r"\\circ", "°"),
     (r"\\%", "%"),
     (r"\\ln", "ln"),
+    (r"\\log", "log"),
     (r"\\min", "min"),
     (r"\\max", "max"),
     (r"\\epsilon", "ε"),

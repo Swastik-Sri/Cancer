@@ -1,4 +1,4 @@
-H_t,Q_t,T_t,S_t,M_t,Z_prev,A_t,R_t,Z_t,R_eff_t
+H_t,Q_t,T_t,S_t,M_t,Z_prev,A_t,R_t,Z_t,Sustain_t
 0,0,0,0,0,0,0,0,1,0
 0,0,0,0,0,0,1,0,1,0
 0,0,0,0,0,1,0,0,1,0

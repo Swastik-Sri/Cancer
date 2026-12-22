@@ -1,0 +1,6 @@
+Test_Suite,Checks_Passed,Zero_PostFault_Or_Reset_Leak,Status
+Comb_256Vec_All3Modes,768,PASS,VERIFIED
+RTL_Corrupt_Reset_Recovery,2 cycles (Z_init=1 -> Z_next=0),PASS,VERIFIED
+RTL_Mealy_0Cycle_Fault_Shutoff,4 cycles (S=1 -> R=0 same cycle),PASS,VERIFIED
+RTL_Debounce_Tau3_Waveform,"4 cycles ([0,0,1,1] sequence)",PASS,VERIFIED
+RTL_Autonomous_Fallback_Waveform,"3 cycles ([0,0,1] without T)",PASS,VERIFIED

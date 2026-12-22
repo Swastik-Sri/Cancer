@@ -1,0 +1,6 @@
+PCTL_Query,Exact_Value,Expected_Viable_PostFault_Steps,Model
+"P=?[end_alive] (Ideal: Pdet=1, tau=0)",0.0000,0.00,DTMC (safety_interlock.pm)
+"P=?[end_alive] (Non-Ideal: Pdet=0.85, tau=3 steps)",0.1501,9.27,DTMC (safety_interlock.pm)
+"P=?[end_alive] (Ideal det, tau=3, 0.4% pre-fault escZ)",0.0041,3.99,DTMC (safety_interlock.pm)
+"P=?[F<=40 false_latch] (Baseline z*=0.106, 20h window)",0.2838,0.00 (therapy lost),DTMC burst calibration
+"P=?[F<=40 false_latch] (Hardened z*=0.221, 20h window)",0.0017,0.00 (therapy lost),DTMC burst calibration

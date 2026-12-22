@@ -1,4 +1,4 @@
-H_t,Q_t,T_t,S_t,M_t,Z_prev,A_t,R_t,Z_t,R_eff_t,Interpretation
+H_t,Q_t,T_t,S_t,M_t,Z_prev,A_t,R_t,Z_t,Sustain_t,Interpretation
 0,0,0,0,1,0,1,0,0,0,Quiescent; no targeting cues
 0,0,0,1,1,0,1,0,1,0,Fault shutdown latched
 0,0,1,0,1,0,1,0,0,0,External enable alone insufficient
